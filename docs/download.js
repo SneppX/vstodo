@@ -71,7 +71,7 @@ function assetNames(version, platform, arch) {
   }
   if (["freebsd", "openbsd", "netbsd", "dragonfly", "illumos", "solaris"].includes(platform)) {
     return [{
-      name: \`vstodo_\${version}_\${platform}_\${arch}.tar.gz\`,
+      name: `vstodo_${version}_${platform}_${arch}.tar.gz`,
       label: "Portable archive (.tar.gz)",
       detail: "Portable command-line archive for this Unix/BSD system."
     }];
