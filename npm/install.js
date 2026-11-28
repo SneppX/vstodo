@@ -26,7 +26,7 @@ function validateReleaseVersion(value) {
 
 function validateRepository(value) {
   const parts = typeof value === "string" ? value.split("/") : [];
-  if (parts.length !== 2 || !parts.every((part) => /^[A-Za-z0-9_.-]+$/.test(part))) {
+  if (parts.length !== 2 || parts.some((part) => part === "." || part === ".." || !/^[A-Za-z0-9_.-]+$/.test(part))) {
     throw new Error("VSTODO_REPO must use the owner/repository format.");
   }
   return value;
