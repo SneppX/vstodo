@@ -1,77 +1,49 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Download VSTodo installers and packages for Windows, macOS and Linux." />
-    <title>VSTodo — Downloads</title>
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body>
-    <header>
-      <div class="logo">VSTodo</div>
-      <nav><ul><li><a href="index.html">Back to site</a></li></ul></nav>
-    </header>
-    <main>
-      <section id="download">
-        <h1>Download VSTodo</h1>
-        <p>Choose the package for your operating system and CPU architecture. All release assets are published on GitHub.</p>
-        <div class="download-grid">
-          <div class="download-card windows">
-            <h2>Windows</h2>
-            <p>Windows 10 and 11</p>
-            <ul>
-              <li>EXE setup and MSI installer — x64</li>
-              <li>Portable ZIP — x64 and ARM64</li>
-            </ul>
-            <a href="https://github.com/SneppX/vstodo/releases/latest" class="btn primary" target="_blank" rel="noopener noreferrer">View Windows downloads</a>
-            <p class="small-note">The installers add VSTodo to the system PATH.</p>
-          </div>
-          <div class="download-card macos">
-            <h2>macOS</h2>
-            <p>macOS — Intel and Apple Silicon</p>
-            <ul>
-              <li>PKG installer</li>
-              <li>DMG distribution image</li>
-              <li>Portable TAR.GZ archive</li>
-            </ul>
-            <a href="https://github.com/SneppX/vstodo/releases/latest" class="btn tertiary" target="_blank" rel="noopener noreferrer">View macOS downloads</a>
-            <p class="small-note">Select the amd64 or arm64 asset matching your Mac.</p>
-          </div>
-          <div class="download-card linux">
-            <h2>Linux</h2>
-            <p>x64 and ARM64</p>
-            <ul>
-              <li>DEB — Debian and Ubuntu</li>
-              <li>RPM — Fedora and RHEL-based systems</li>
-              <li>APK — Alpine Linux</li>
-              <li>Arch package and TAR.GZ archive</li>
-            </ul>
-            <a href="https://github.com/SneppX/vstodo/releases/latest" class="btn tertiary" target="_blank" rel="noopener noreferrer">View Linux downloads</a>
-            <p class="small-note">Choose the package matching your distribution and architecture.</p>
-          </div>
-        </div>
-      </section>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <meta name="description" content="Download VSTodo for Windows, macOS and Linux. Choose your CPU architecture and package format.">
+  <title>Downloads — VSTodo</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="download.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html"><span class="brand-mark">V</span><span>VSTodo</span></a>
+    <nav aria-label="Main navigation"><a href="index.html#capabilities">Capabilities</a><a class="active" href="download.html">Downloads</a><a href="docs.html">Documentation</a><a href="releases.html">Releases</a><a href="https://github.com/SneppX/vstodo">Source ↗</a></nav>
+    <a class="button button-small" href="docs.html">Get started</a>
+  </header>
+  <main class="page-main">
+    <section class="page-intro">
+      <p class="eyebrow">VSTodo downloads</p>
+      <h1>Get the build<br><span>that fits your system.</span></h1>
+      <p>Choose an operating system and CPU architecture. Available files are loaded from the latest GitHub release, so links always point to published assets.</p>
+      <p id="release-status" class="notice" role="status" aria-live="polite">Loading the latest release…</p>
+    </section>
 
-      <section id="verify">
-        <h2>Verify your download</h2>
-        <p>Every GitHub release includes <code>checksums.txt</code>. Download it alongside your package and verify the SHA-256 hash before installation.</p>
-        <pre><code>sha256sum --check checksums.txt</code></pre>
-        <p>Windows installers are currently unsigned. macOS packages are not signed or notarized, so the operating system may display security warnings. Verify the release source and checksum before proceeding.</p>
-      </section>
+    <section class="download-picker" aria-labelledby="choose-build">
+      <div class="picker-heading"><div><p class="eyebrow">Select your platform</p><h2 id="choose-build">Choose a build</h2></div><a class="text-link" href="https://github.com/SneppX/vstodo/releases" target="_blank" rel="noopener noreferrer">All releases ↗</a></div>
+      <div class="select-grid">
+        <label>Operating system<select id="platform"><option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select></label>
+        <label>CPU architecture<select id="architecture"><option value="amd64">x64 (Intel / AMD)</option><option value="arm64">ARM64</option></select></label>
+      </div>
+      <div id="download-results" class="asset-list" aria-live="polite"><p class="notice">Connecting to GitHub Releases…</p></div>
+      <div class="verify-panel"><div><strong>Verify every download</strong><p>Each release includes a SHA-256 checksum manifest. Verify the file before installing it.</p></div><a id="checksum-link" class="button button-quiet" href="https://github.com/SneppX/vstodo/releases/latest" target="_blank" rel="noopener noreferrer">Get checksums</a></div>
+    </section>
 
-      <section id="source">
-        <h2>Build from source</h2>
-        <p>If you have Go installed, you can build both VSTodo executables from source:</p>
-        <pre><code>git clone https://github.com/SneppX/vstodo.git
-cd vstodo
-go build -o vstodo .
-go build -o vstodo-installer ./cmd/vstodo-installer</code></pre>
-        <p>This builds the CLI and installer locally. Native packages and portable archives are the recommended installation method.</p>
-      </section>
-    </main>
-    <footer>
-      <p>&copy; 2026 SneppX. <a href="index.html">Back to site</a> · <a href="https://github.com/SneppX/vstodo">Source code</a></p>
-    </footer>
-  </body>
+    <section class="section compact-section">
+      <div class="section-heading"><p class="eyebrow">Package guide</p><h2>Which file should I choose?</h2></div>
+      <div class="guide-grid">
+        <article class="guide-card"><h3>Windows</h3><p>Use the EXE setup wizard or MSI installer on x64. Portable ZIP archives are available for x64 and ARM64.</p></article>
+        <article class="guide-card"><h3>macOS</h3><p>Use the PKG installer or open the DMG image. Choose amd64 for Intel Macs and arm64 for Apple Silicon.</p></article>
+        <article class="guide-card"><h3>Linux</h3><p>Choose DEB, RPM, APK or Arch packages for your distribution, or use the portable TAR.GZ archive.</p></article>
+      </div>
+      <p class="notice warning">Current release packages are not code-signed or notarized. Review the installation notes and verify checksums before installing.</p>
+    </section>
+  </main>
+  <footer class="site-footer"><a class="brand" href="index.html"><span class="brand-mark">V</span><span>VSTodo</span></a><p>Need help? Read the <a href="docs.html">documentation</a> or open a <a href="https://github.com/SneppX/vstodo/issues">GitHub issue</a>.</p><small>© 2026 SneppX · MIT License</small></footer>
+</body>
 </html>

@@ -1,0 +1,53 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+
+const root = path.resolve(__dirname, "..");
+const website = path.join(root, "website");
+const deployed = path.join(root, "docs");
+const pages = ["index.html", "download.html", "docs.html", "releases.html", "style.css", "download.js", "favicon.svg"];
+
+test("website source and GitHub Pages deployment stay in sync", () => {
+  for (const file of pages) {
+    assert.equal(
+      fs.readFileSync(path.join(website, file), "utf8"),
+      fs.readFileSync(path.join(deployed, file), "utf8"),
+      `${file} differs between website/ and docs/`
+    );
+  }
+});
+
+test("website pages reference existing local files and valid local anchors", () => {
+  for (const file of pages.filter((name) => name.endsWith(".html"))) {
+    const html = fs.readFileSync(path.join(website, file), "utf8");
+    const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]));
+    for (const match of html.matchAll(/\bhref=["']([^"']+)["']/g)) {
+      const href = match[1];
+      if (href.startsWith("#")) {
+        assert.ok(ids.has(href.slice(1)), `${file} links to missing anchor ${href}`);
+      } else if (!/^(?:https?:|mailto:|tel:|data:)/i.test(href)) {
+        const localPath = href.split("#", 1)[0].split("?", 1)[0];
+        if (localPath) assert.ok(fs.existsSync(path.join(website, localPath)), `${file} links to missing file ${href}`);
+      }
+    }
+  }
+});
+
+test("release download JavaScript has valid syntax in both site copies", () => {
+  for (const file of [path.join(website, "download.js"), path.join(deployed, "download.js")]) {
+    const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr || `${file} failed syntax validation`);
+  }
+});
+
+test("download page exposes platform and architecture selectors", () => {
+  const html = fs.readFileSync(path.join(website, "download.html"), "utf8");
+  assert.match(html, /id="platform"/);
+  assert.match(html, /id="architecture"/);
+  assert.match(html, /id="download-results"/);
+  assert.match(html, /id="checksum-link"/);
+});
