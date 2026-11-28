@@ -110,7 +110,7 @@ jobs:
         run: node --test install.test.js
 
       - name: Validate website source and release download page
-        run: node --test ../website/site.test.js
+        run: node --test website/site.test.js
 
       - name: Validate npm package contents
         working-directory: npm
