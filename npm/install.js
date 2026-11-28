@@ -18,15 +18,15 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 10;
 
 function validateReleaseVersion(value) {
-  if (typeof value !== "string" || !/^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$/.test(value)) {
+  if (typeof value !== "string" || !/^[0-9]+[.][0-9]+[.][0-9]+(?:-[0-9A-Za-z.-]+)?(?:[+][0-9A-Za-z.-]+)?$/.test(value)) {
     throw new Error(`Invalid VSTodo release version: ${value}`);
   }
   return value;
 }
 
 function validateRepository(value) {
-  if (typeof value !== "string" || !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(value)) {
-    throw new Error("VSTODO_REPO must use the owner/repository format.");
+  if (typeof value !== "string" || !/^[0-9]+[.][0-9]+[.][0-9]+(?:-[0-9A-Za-z.-]+)?(?:[+][0-9A-Za-z.-]+)?$/.test(value)) {
+    if (parts.length !== 2 || !parts.every((part) => /^[A-Za-z0-9_.-]+$/.test(part))) throw new Error("VSTODO_REPO must use the owner/repository format.");
   }
   return value;
 }
