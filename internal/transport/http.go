@@ -91,10 +91,7 @@ func (t *HTTPTransport) FetchPackWithHaves(ctx context.Context, remoteURL, token
 	if token != "" {
 		req.SetBasicAuth("x-access-token", token)
 	}
-	client := t.Client
-	if client == nil {
-		client = NewHTTPTransport().Client
-	}
+	client := t.clientForRequest(token)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("remote: fetch pack: %w", err)
@@ -180,10 +177,7 @@ func (t *HTTPTransport) listRefs(ctx context.Context, remoteURL, token, service 
 	if token != "" {
 		req.SetBasicAuth("x-access-token", token)
 	}
-	client := t.Client
-	if client == nil {
-		client = NewHTTPTransport().Client
-	}
+	client := t.clientForRequest(token)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("remote: request refs: %w", err)
@@ -280,6 +274,51 @@ func parseServiceAdvertisement(body io.Reader, service string) ([]RemoteRef, err
 	}
 	sort.Slice(refs, func(i, j int) bool { return refs[i].Name < refs[j].Name })
 	return refs, nil
+}
+
+// clientForRequest applies redirect security without mutating a caller-owned client.
+func (t *HTTPTransport) clientForRequest(token string) *http.Client {
+	base := t.Client
+	if base == nil {
+		base = NewHTTPTransport().Client
+	}
+	client := *base
+	previousCheckRedirect := client.CheckRedirect
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > 0 {
+			previousURL := via[len(via)-1].URL
+			if strings.EqualFold(previousURL.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https") {
+				return errors.New("remote: refusing HTTPS-to-HTTP redirect")
+			}
+			if token != "" && !sameOrigin(previousURL, req.URL) {
+				return errors.New("remote: refusing redirect to a different origin while using authentication")
+			}
+		}
+		if len(via) >= 10 {
+			return errors.New("remote: stopped after 10 redirects")
+		}
+		if previousCheckRedirect != nil {
+			return previousCheckRedirect(req, via)
+		}
+		return nil
+	}
+	return &client
+}
+
+func sameOrigin(left, right *url.URL) bool {
+	return strings.EqualFold(left.Scheme, right.Scheme) &&
+		strings.EqualFold(left.Hostname(), right.Hostname()) &&
+		effectivePort(left) == effectivePort(right)
+}
+
+func effectivePort(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+	if strings.EqualFold(u.Scheme, "https") {
+		return "443"
+	}
+	return "80"
 }
 
 // validateRemoteURL rejects ambiguous URLs and prevents credentials from being

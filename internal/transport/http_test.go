@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"vstodo/internal/sha1"
@@ -171,6 +172,53 @@ func TestHTTPTransportFetchPackSendsDeduplicatedHaveLines(t *testing.T) {
 	}
 	if !bytes.Equal(got, fixture) {
 		t.Fatalf("got pack %q, want %q", got, fixture)
+	}
+}
+
+func TestHTTPTransportRejectsHTTPSDowngradeRedirect(t *testing.T) {
+	var targetHits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetHits.Add(1)
+	}))
+	defer target.Close()
+
+	source := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/info/refs?service=git-upload-pack", http.StatusFound)
+	}))
+	defer source.Close()
+
+	transport := NewHTTPTransport()
+	transport.Client = source.Client()
+	_, err := transport.ListRefs(context.Background(), source.URL, "secret-token")
+	if err == nil || !strings.Contains(err.Error(), "HTTPS-to-HTTP") {
+		t.Fatalf("expected HTTPS downgrade rejection, got %v", err)
+	}
+	if got := targetHits.Load(); got != 0 {
+		t.Fatalf("downgrade target received %d requests", got)
+	}
+	if transport.Client.CheckRedirect != nil {
+		t.Fatal("transport mutated the caller-owned HTTP client")
+	}
+}
+
+func TestHTTPTransportRejectsCrossOriginRedirectWithToken(t *testing.T) {
+	var targetHits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetHits.Add(1)
+	}))
+	defer target.Close()
+
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/info/refs?service=git-upload-pack", http.StatusFound)
+	}))
+	defer source.Close()
+
+	_, err := NewHTTPTransport().ListRefs(context.Background(), source.URL, "secret-token")
+	if err == nil || !strings.Contains(err.Error(), "different origin") {
+		t.Fatalf("expected cross-origin redirect rejection, got %v", err)
+	}
+	if got := targetHits.Load(); got != 0 {
+		t.Fatalf("cross-origin target received %d requests", got)
 	}
 }
 
