@@ -118,12 +118,12 @@ function renderReleaseHistory(releases) {
     const date = element("time", "release-date", release.published_at ? new Date(release.published_at).toLocaleDateString() : "Date unavailable");
     if (release.published_at) date.dateTime = release.published_at;
     header.append(title, date);
-    const notes = element("p", "release-notes", (release.body || "No release notes were provided.").trim());
+    card.append(header, element("p", "release-notes", (release.body || "No release notes were provided.").trim()));
     const link = element("a", "text-link", "Release assets and details ↗");
     link.href = release.html_url || "https://github.com/SneppX/vstodo/releases";
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    card.append(header, notes, link);
+    card.append(link);
     releaseList.append(card);
   }
 }
@@ -134,6 +134,7 @@ async function loadReleases() {
     if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
     const releases = await response.json();
     if (!Array.isArray(releases) || releases.length === 0) throw new Error("No published releases are available yet.");
+    window.vstodoRelease = releases[0];
     renderDownloads(releases[0]);
     renderReleaseHistory(releases);
     if (releaseStatus) releaseStatus.textContent = `Latest release: ${releases[0].tag_name}. Assets are served by GitHub Releases.`;
@@ -165,32 +166,4 @@ if (platformSelect && architectureSelect) {
   architectureSelect.addEventListener("change", () => window.vstodoRelease && renderDownloads(window.vstodoRelease));
 }
 
-const originalLoad = loadReleases;
-loadReleases = async function () {
-  try {
-    const response = await fetch(`${API}/releases?per_page=10`, { headers: { Accept: "application/vnd.github+json" } });
-    if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
-    const releases = await response.json();
-    if (!Array.isArray(releases) || releases.length === 0) throw new Error("No published releases are available yet.");
-    window.vstodoRelease = releases[0];
-    renderDownloads(releases[0]);
-    renderReleaseHistory(releases);
-    if (releaseStatus) releaseStatus.textContent = `Latest release: ${releases[0].tag_name}. Assets are served by GitHub Releases.`;
-  } catch (error) {
-    if (releaseStatus) releaseStatus.textContent = "Could not load release metadata. You can still browse all official releases on GitHub.";
-    if (results) {
-      results.replaceChildren();
-      const link = element("a", "button", "Open GitHub Releases");
-      link.href = "https://github.com/SneppX/vstodo/releases/latest";
-      results.append(link);
-    }
-    if (releaseList) {
-      releaseList.replaceChildren();
-      const link = element("a", "text-link", "Open release history on GitHub ↗");
-      link.href = "https://github.com/SneppX/vstodo/releases";
-      releaseList.append(link);
-    }
-    console.error("VSTodo release metadata:", error);
-  }
-};
 loadReleases();
