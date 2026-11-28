@@ -222,6 +222,39 @@ func TestHTTPTransportRejectsCrossOriginRedirectWithToken(t *testing.T) {
 	}
 }
 
+func TestHTTPTransportAllowsSameOriginRedirectWithToken(t *testing.T) {
+	const branchID = "5555555555555555555555555555555555555555"
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, pass, ok := r.BasicAuth()
+		if !ok || user != "x-access-token" || pass != "secret-token" {
+			t.Fatalf("unexpected basic auth: %q %q %v", user, pass, ok)
+		}
+		if requests.Add(1) == 1 {
+			http.Redirect(w, r, "/redirected", http.StatusFound)
+			return
+		}
+		if r.URL.Path != "/redirected" {
+			t.Fatalf("unexpected redirected path: %q", r.URL.Path)
+		}
+		body := packetLine(branchID+" refs/heads/main\n") + "0000"
+		w.Header().Set("Content-Type", "application/x-git-upload-pack-advertisement")
+		_, _ = io.WriteString(w, body)
+	}))
+	defer server.Close()
+
+	refs, err := NewHTTPTransport().ListRefs(context.Background(), server.URL, "secret-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requests.Load() != 2 {
+		t.Fatalf("got %d requests, want one redirect and one final request", requests.Load())
+	}
+	if len(refs) != 1 || refs[0].Hash.Hex() != branchID {
+		t.Fatalf("unexpected refs after same-origin redirect: %#v", refs)
+	}
+}
+
 func TestValidateRemoteURLProtectsAuthenticationTokens(t *testing.T) {
 	for _, raw := range []string{
 		"http://example.com/repo",
