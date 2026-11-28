@@ -25,8 +25,9 @@ function validateReleaseVersion(value) {
 }
 
 function validateRepository(value) {
-  if (typeof value !== "string" || !/^[0-9]+[.][0-9]+[.][0-9]+(?:-[0-9A-Za-z.-]+)?(?:[+][0-9A-Za-z.-]+)?$/.test(value)) {
-    if (parts.length !== 2 || !parts.every((part) => /^[A-Za-z0-9_.-]+$/.test(part))) throw new Error("VSTODO_REPO must use the owner/repository format.");
+  const parts = typeof value === "string" ? value.split("/") : [];
+  if (parts.length !== 2 || !parts.every((part) => /^[A-Za-z0-9_.-]+$/.test(part))) {
+    throw new Error("VSTODO_REPO must use the owner/repository format.");
   }
   return value;
 }
