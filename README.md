@@ -4,6 +4,11 @@
 
 VSTodo is an independent version control system with its own implementation of version-control fundamentals and Git-compatible interoperability.
 
+- **Website:** https://sneppx.github.io/vstodo/
+- **Downloads:** https://sneppx.github.io/vstodo/download.html
+- **Documentation:** https://sneppx.github.io/vstodo/docs.html
+- **Source and releases:** https://github.com/SneppX/vstodo
+
 ## Installation
 
 Download a verified installer or portable archive from the [latest release](https://github.com/SneppX/vstodo/releases/latest).
