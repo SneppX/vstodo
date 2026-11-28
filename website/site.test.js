@@ -44,10 +44,16 @@ test("release download JavaScript has valid syntax in both site copies", () => {
   }
 });
 
-test("download page exposes platform and architecture selectors", () => {
+test("download page exposes supported desktop and Unix platform choices", () => {
   const html = fs.readFileSync(path.join(website, "download.html"), "utf8");
+  const script = fs.readFileSync(path.join(website, "download.js"), "utf8");
   assert.match(html, /id="platform"/);
   assert.match(html, /id="architecture"/);
   assert.match(html, /id="download-results"/);
   assert.match(html, /id="checksum-link"/);
+  for (const platform of ["windows", "macos", "linux", "freebsd", "openbsd", "netbsd", "dragonfly", "illumos", "solaris"]) {
+    assert.ok(html.includes(`value="${platform}"`), `missing platform selector option: ${platform}`);
+  }
+  assert.ok(script.includes("vstodo_${version}_${platform}_${arch}.tar.gz"), "missing portable Unix archive mapping");
+  assert.ok(script.includes("function updateArchitectureOptions()"), "architecture selector must disable unsupported ARM64 targets");
 });
