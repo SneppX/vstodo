@@ -12,6 +12,12 @@ function detectPlatform() {
   const ua = navigator.userAgent.toLowerCase();
   if (ua.includes("windows")) return "windows";
   if (ua.includes("macintosh") || ua.includes("mac os")) return "macos";
+  if (ua.includes("freebsd")) return "freebsd";
+  if (ua.includes("openbsd")) return "openbsd";
+  if (ua.includes("netbsd")) return "netbsd";
+  if (ua.includes("dragonfly")) return "dragonfly";
+  if (ua.includes("illumos")) return "illumos";
+  if (ua.includes("sunos") || ua.includes("solaris")) return "solaris";
   if (ua.includes("linux")) return "linux";
   return "windows";
 }
@@ -63,6 +69,13 @@ function assetNames(version, platform, arch) {
       { name: `vstodo_${version}_darwin_${arch}.tar.gz`, label: "Portable archive (.tar.gz)", detail: "Command-line archive." }
     ];
   }
+  if (["freebsd", "openbsd", "netbsd", "dragonfly", "illumos", "solaris"].includes(platform)) {
+    return [{
+      name: \`vstodo_\${version}_\${platform}_\${arch}.tar.gz\`,
+      label: "Portable archive (.tar.gz)",
+      detail: "Portable command-line archive for this Unix/BSD system."
+    }];
+  }
   return [
     { name: `vstodo_${version}_linux_${arch}.deb`, label: "Debian package (.deb)", detail: "Debian, Ubuntu and compatible distributions." },
     { name: `vstodo_${version}_linux_${arch}.rpm`, label: "RPM package (.rpm)", detail: "Fedora, RHEL and compatible distributions." },
@@ -70,6 +83,18 @@ function assetNames(version, platform, arch) {
     { name: `vstodo_${version}_linux_${arch}.pkg.tar.zst`, label: "Arch package (.pkg.tar.zst)", detail: "Arch Linux package format." },
     { name: `vstodo_${version}_linux_${arch}.tar.gz`, label: "Portable archive (.tar.gz)", detail: "Distribution-independent archive." }
   ];
+}
+
+function supportsArm64(platform) {
+  return ["windows", "macos", "linux", "freebsd", "openbsd"].includes(platform);
+}
+
+function updateArchitectureOptions() {
+  if (!architectureSelect || !platformSelect) return;
+  const arm64 = Array.from(architectureSelect.options).find((option) => option.value === "arm64");
+  if (!arm64) return;
+  arm64.disabled = !supportsArm64(platformSelect.value);
+  if (arm64.disabled && architectureSelect.value === "arm64") architectureSelect.value = "amd64";
 }
 
 function renderDownloads(release) {
@@ -96,7 +121,11 @@ function renderDownloads(release) {
     results.append(row);
   }
   if (!found) {
-    results.append(element("p", "notice warning", "No published package matches this platform and architecture in the latest release. Check the full release page for alternatives."));
+    const secondaryUnix = ["freebsd", "openbsd", "netbsd", "dragonfly", "illumos", "solaris"].includes(platformSelect.value);
+    const message = secondaryUnix
+      ? "No package for this system is included in the latest published release yet. Check upcoming releases for the new portable build."
+      : "No published package matches this platform and architecture in the latest release. Check the full release page for alternatives.";
+    results.append(element("p", "notice warning", message));
   }
   if (checksumLink) {
     const checksum = byName.get("checksums.txt");
@@ -158,11 +187,16 @@ async function loadReleases() {
 
 if (platformSelect && architectureSelect) {
   platformSelect.value = detectPlatform();
+  updateArchitectureOptions();
   detectArchitecture().then((arch) => {
     architectureSelect.value = arch;
+    updateArchitectureOptions();
     if (window.vstodoRelease) renderDownloads(window.vstodoRelease);
   });
-  platformSelect.addEventListener("change", () => window.vstodoRelease && renderDownloads(window.vstodoRelease));
+  platformSelect.addEventListener("change", () => {
+    updateArchitectureOptions();
+    if (window.vstodoRelease) renderDownloads(window.vstodoRelease);
+  });
   architectureSelect.addEventListener("change", () => window.vstodoRelease && renderDownloads(window.vstodoRelease));
 }
 
