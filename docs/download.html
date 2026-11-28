@@ -27,9 +27,10 @@
     <section class="download-picker" aria-labelledby="choose-build">
       <div class="picker-heading"><div><p class="eyebrow">Select your platform</p><h2 id="choose-build">Choose a build</h2></div><a class="text-link" href="https://github.com/SneppX/vstodo/releases" target="_blank" rel="noopener noreferrer">All releases ↗</a></div>
       <div class="select-grid">
-        <label>Operating system<select id="platform"><option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select></label>
+        <label>Operating system<select id="platform"><option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option><option value="freebsd">FreeBSD</option><option value="openbsd">OpenBSD</option><option value="netbsd">NetBSD</option><option value="dragonfly">DragonFly BSD</option><option value="illumos">illumos</option><option value="solaris">Solaris</option></select></label>
         <label>CPU architecture<select id="architecture"><option value="amd64">x64 (Intel / AMD)</option><option value="arm64">ARM64</option></select></label>
       </div>
+      <p class="notice">BSD, illumos and Solaris builds are distributed as portable archives. Package availability is shown from the latest published release; some newly added targets may appear in a future release.</p>
       <div id="download-results" class="asset-list" aria-live="polite"><p class="notice">Connecting to GitHub Releases…</p></div>
       <div class="verify-panel"><div><strong>Verify every download</strong><p>Each release includes a SHA-256 checksum manifest. Verify the file before installing it.</p></div><a id="checksum-link" class="button button-quiet" href="https://github.com/SneppX/vstodo/releases/latest" target="_blank" rel="noopener noreferrer">Get checksums</a></div>
     </section>
