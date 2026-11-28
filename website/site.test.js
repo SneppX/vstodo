@@ -24,8 +24,8 @@ test("website source and GitHub Pages deployment stay in sync", () => {
 test("website pages reference existing local files and valid local anchors", () => {
   for (const file of pages.filter((name) => name.endsWith(".html"))) {
     const html = fs.readFileSync(path.join(website, file), "utf8");
-    const ids = new Set([...html.matchAll(/\\bid=["']([^"']+)["']/g)].map((match) => match[1]));
-    for (const match of html.matchAll(/\\bhref=["']([^"']+)["']/g)) {
+    const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]));
+    for (const match of html.matchAll(/\bhref=["']([^"']+)["']/g)) {
       const href = match[1];
       if (href.startsWith("#")) {
         assert.ok(ids.has(href.slice(1)), `${file} links to missing anchor ${href}`);
