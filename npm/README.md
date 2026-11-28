@@ -1,42 +1,49 @@
-# vstodo (npm wrapper)
+# VSTodo npm wrapper
 
-This package provides an npm-distributed wrapper for the **vstodo** Go CLI.
+The vstodo npm package is a small distribution wrapper for the native VSTodo Go CLI. It is not a JavaScript implementation of the version-control engine.
 
-## How it works
+## Installation
 
-- On install, `install.js` downloads the matching GitHub Release binary for your OS/arch.
-- The `vstodo` bin launcher runs the downloaded binary from `vendor/`.
-- Release asset names follow the GoReleaser format configured in this repo.
+After the package has been published to npm:
 
-## Install (after release)
-
-```bash
-npm install -g vstodo
+```sh
+npm install --global vstodo
 vstodo --help
 ```
 
-## Publishing plan
+The package supports Linux, macOS, and Windows on x64 and ARM64 Node.js platforms. The installer selects the matching archive from the corresponding VSTodo GitHub Release. Windows ARM64 currently receives the portable ZIP archive; native Windows EXE/MSI installers are x64-only.
 
-`vstodo` is a Go project; npm publishing is a **wrapper distribution channel**, not a native JS implementation.
+## Installation security
 
-To publish:
+During postinstall, install.js:
 
-1. Create a GitHub release tag `vX.Y.Z` with GoReleaser artifacts (see `.github/workflows/release.yml`).
-2. Set `npm/package.json` version to `X.Y.Z` (matching the tag without `v`).
-3. Authenticate to npm (`npm login` or `NPM_TOKEN` in CI).
-4. Publish from `npm/`:
+1. Validates the requested release version and repository coordinate.
+2. Downloads the release's checksums.txt manifest over HTTPS.
+3. Downloads the matching platform archive from the official GitHub release.
+4. Verifies the archive's SHA-256 digest before extraction.
+5. Refuses untrusted or non-HTTPS redirects, enforces redirect and download-size limits, and applies a request timeout.
+6. Confirms the expected VSTodo executable exists before completing installation.
 
-```bash
-cd npm
-npm publish --access public
+The checksum manifest and archive are distributed by the same GitHub release. SHA-256 verification protects against corruption and mismatched assets; it does not replace signed release provenance. Native release packages are not currently code-signed or notarized.
+
+## Development
+
+Version 0.0.0 is reserved for development and skips the binary download. The wrapper tests use Node's built-in test runner:
+
+```sh
+node --test install.test.js
+npm pack --dry-run --ignore-scripts
 ```
 
-## Required CI secret for automated npm publish
+The package has no runtime npm dependencies. The install script uses Node.js built-ins and the platform's archive extraction utilities.
 
-If you add an npm publish workflow, configure repository secret `NPM_TOKEN` with an npm automation/publish token.
+## Publishing
 
-## Notes
+Publishing is a separate, manually triggered operation:
 
-- The npm package name `vstodo` must be available on npm; if taken, use a scoped name like `@sneppx/vstodo`.
-- Version `0.0.0` skips binary download on install; released versions download binaries.
-- Supports Linux/macOS/Windows on amd64/arm64, matching GoReleaser targets.
+1. Build and publish the matching VSTodo GitHub Release first.
+2. Set npm/package.json to the release version without the leading v.
+3. Configure the repository's NPM_TOKEN secret.
+4. Run the **Publish npm package** workflow with the matching release tag.
+
+The workflow is defined in .github/workflows/npm-publish.yml. Do not publish a package until the corresponding release assets exist and the package version matches them.

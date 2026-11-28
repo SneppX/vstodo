@@ -1,175 +1,117 @@
 # Hacking
 
-This document explains how to build, test, extend, and contribute to `vstodo`.
+This document explains how to build, test, extend, and contribute to VSTodo.
 
 ## Prerequisites
 
-- Go 1.26.3 or later (see `go.mod`).
-- No external dependencies. `GOPROXY=off` works because only the standard
-  library is used.
+- Go version declared in go.mod (currently Go 1.26.3).
+- Node.js 18 or later for npm-wrapper and website tests.
+- No third-party Go module dependencies. The Go implementation uses the standard library.
 
 ## Build
 
-Build the CLI binary:
+Build the CLI and installer:
 
 ```sh
 go build -o vstodo .
+go build -o vstodo-installer ./cmd/vstodo-installer
 ```
 
-Run it:
-
-```sh
-./vstodo init myrepo
-cd myrepo
-echo hello > hello.txt
-./vstodo add hello.txt
-./vstodo commit -m "Add hello"
-./vstodo log
-```
-
-Build all packages (including docs-adjacent tooling if any):
+Build every Go package:
 
 ```sh
 go build ./...
 ```
 
-## Test
+## Test and static checks
 
-There are no committed unit tests in the core packages at this time. The
-repository ships benchmarks under `benchmark/` that double as integration
-coverage. Run them:
+Run the complete Go test suite, vet, and build:
 
 ```sh
-go test -bench=. ./benchmark/
+go test -count=1 ./...
+go vet ./...
+go build ./...
 ```
 
-To run benchmarks across the whole module:
+Run the race detector on platforms where the Go race runtime is supported:
+
+```sh
+go test -race -count=1 ./...
+```
+
+The repository contains unit and integration tests across the command, object, index, storage, packfile, transport, installer, and repository packages. Benchmarks are also available:
 
 ```sh
 go test -bench=. ./...
 ```
 
-To benchmark a single function (e.g. object hashing):
+The npm wrapper and static website use Node's built-in test runner; no test framework dependency is required:
 
 ```sh
-go test -bench=BenchmarkHashBlob -run=^$ ./benchmark/
+cd npm
+node --test install.test.js
+node --test ../website/site.test.js
+npm pack --dry-run --ignore-scripts
 ```
 
-Benchmark output includes `ns/op`, `allocs/op`, and `MB/s` where applicable.
+## Continuous integration
 
-## Lint / typecheck
+The GitHub Actions CI workflow currently validates:
 
-There is no separate linter configured. The Go compiler's typecheck is the
-primary static check:
+- Go formatting, go vet, tests, and builds on Linux, Windows, and macOS.
+- The Go race detector on Linux.
+- Windows EXE/MSI installer builds and macOS PKG/DMG package builds.
+- GoReleaser configuration and Linux package snapshot generation.
+- npm installer validation and website source/deployment consistency on Linux, Windows, and macOS.
 
-```sh
-go vet ./...
-go build ./...
-```
+The Pages deployment workflow publishes the static site from docs/. The maintained website source is in website/; CI checks that the deployed copy stays synchronized.
 
-If you add third-party lint tooling, add it here and to CI.
-
-## Repository layout for contributors
+## Repository layout
 
 ```
-internal/app      # App wiring: repo, store, index, refs
-internal/commit   # commit object build/parse
-internal/index    # staging area (path -> digest)
-internal/object   # object model, marshaling, hashing, zlib
-internal/ref      # HEAD, branches, tags
-internal/repo     # discovery, init, path helpers
-internal/sha1     # SHA-1 digest type
-internal/storage  # loose object store
-internal/tree     # tree object build/parse
-internal/walk     # commit graph traversal
+cmd/                  # standalone installer command
+internal/             # repository engine and supporting packages
+cmd_*.go              # CLI commands at the module root
+c/                    # incomplete C implementation experiments; not release builds
+docs/                 # documentation and GitHub Pages deployment
+website/              # maintained website source
+npm/                  # optional npm wrapper around release binaries
+installer/            # native Windows installer definitions
+benchmark/             # Go benchmarks
+.github/workflows/     # CI, release, Pages and npm publishing automation
 ```
 
-`cmd_*.go` files (package `main`) implement individual commands. `util.go`
-holds helpers shared across commands. `main.go` dispatches.
+The Go implementation is the canonical production implementation. The C migration inventory is paused; C files are not built or tested as a supported VSTodo implementation.
 
-### Adding a new command
+## Code conventions
 
-1. Create `cmd_<name>.go` at the module root in `package main`:
+- Follow the conventions of the surrounding Go package.
+- Keep the Go implementation standard-library-only unless a concrete, reviewed requirement justifies a dependency.
+- Return errors instead of panicking in normal application paths.
+- Wrap errors with context and %w where appropriate.
+- Use path/filepath for filesystem paths.
+- Add regression tests for bug fixes and tests for new behavior.
+- Update documentation when command behavior, storage formats, compatibility, or security assumptions change.
 
-```go
-package main
+## Release workflows
 
-import (
-    "fmt"
-    "vstodo/internal/app"
-)
+The release workflow builds binaries and native packages for an existing version tag. A separate workflow can create a version tag from a CI-verified release/vX.Y.Z branch that is already contained in main. The npm publishing workflow is manually dispatched and requires the NPM_TOKEN repository secret.
 
-func cmd<Name>(a *app.App, args []string) error {
-    // ...
-    return nil
-}
-```
-
-2. Add a `case "<name>":` branch to the switch in `main.go`, plus a usage line
-   in `printUsage`.
-3. Document it in `docs/COMMANDS.md`.
-
-### Adding a storage backend
-
-Implement `object.Store`:
-
-```go
-type Store interface {
-    Store(obj *object.Object) (sha1.Digest, error)
-    Load(id sha1.Digest) (*object.Object, error)
-    Has(id sha1.Digest) (bool, error)
-}
-```
-
-Then construct your `App` manually instead of using `app.New`/`app.Init`:
-
-```go
-store := &MyStore{...}
-idx := index.NewIndex(repo.GitPath("index"))
-refs := ref.NewStore(repo.GitDir)
-app := &app.App{Repo: repo, Store: store, Index: idx, Refs: refs}
-```
-
-### Adding an object type
-
-The current types are `blob`, `tree`, `commit`, `tag`. Adding a fifth type
-requires:
-
-1. Add a constant to `object.Type` and register it in `validTypes`.
-2. Update `object.Unmarshal`'s validity check (it consults `validTypes`).
-3. Add serialization helpers if the type needs structured build/parse (like
-   `commit.Build`/`commit.Parse`).
-4. Update `docs/INTERNALS.md` and `docs/ARCHITECTURE.md`.
-
-## Code style
-
-- Follow the conventions of the surrounding file: package doc comment, exported
-  types/functions with doc comments, no unnecessary comments inside function
-  bodies.
-- Standard library only. Do not add `require` directives to `go.mod`.
-- Errors are returned, not panicked. Use `fmt.Errorf` with `%w` for wrapping.
-- File paths use `path/filepath` and are displayed with forward slashes in
-  CLI output where appropriate.
-- Tests and benchmarks use the standard `testing` package.
-
-## Releasing
-
-`vstodo` is versioned by the `go.mod` Go directive and git tags (if a remote is
-added). There is no automated release process yet.
+Do not create a release tag, publish to npm, or upload release assets as part of ordinary development work.
 
 ## Contributing
 
-1. Fork the repo, create a feature branch.
-2. Add code, docs, examples, or benchmarks.
-3. Ensure `go build ./...`, `go vet ./...`, and `go test -bench=. ./...`
-   pass.
-4. Open a pull request with a summary of changes and which docs were updated.
+1. Fork the repository and create a focused feature branch.
+2. Add implementation and regression tests.
+3. Run the relevant checks above.
+4. Update the command, architecture, security, or installation documentation when needed.
+5. Open a pull request describing the change, test evidence, and compatibility impact.
 
-## Directory references
+## Further reading
 
-- `docs/ARCHITECTURE.md` — overall design and object model
-- `docs/INTERNALS.md` — on-disk formats and deep dive
-- `docs/COMMANDS.md` — command reference
-- `docs/COMPARISON.md` — vstodo vs Git
-- `examples/` — embedded VCS example programs
-- `benchmark/` — Go benchmarks
+- docs/ARCHITECTURE.md — system architecture and storage design
+- docs/INTERNALS.md — object formats and storage details
+- docs/COMMANDS.md — command reference
+- docs/COMPARISON.md — current Git compatibility boundaries
+- SECURITY.md — vulnerability reporting policy
+- examples/ — embedded VSTodo examples

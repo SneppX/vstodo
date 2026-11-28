@@ -1,4 +1,19 @@
-# VSTodo Go-to-C Migration Inventory
+# VSTodo Go-to-C Migration Inventory — Paused
+
+
+> **Project decision:** The Go implementation is the canonical production implementation of VSTodo. The C code under `c/` is incomplete exploratory work; it is not built, tested, packaged, or supported as a production implementation. The Go-to-C migration is paused. Do not add new C replacement work until there is a concrete performance or portability requirement, a parity plan, and an agreed validation strategy.
+
+This inventory is retained as historical planning material. It maps Go components to proposed C counterparts; a `planned` status below does not mean the C implementation is usable or that migration is currently active.
+
+## Reconsidering the migration
+
+Any decision to resume C work must first answer:
+
+1. Which measured bottleneck or deployment requirement justifies a second implementation?
+2. Which exact Go package or behavior is in scope?
+3. How will byte-for-byte format compatibility and behavioral parity be tested?
+4. Which supported operating systems and architectures must pass?
+5. Who owns ongoing security fixes and release maintenance in both implementations?
 
 ## Phase A: Repository Audit
 

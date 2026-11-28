@@ -78,12 +78,16 @@ For object `dae86e3...9f2`, the path is:
 The file contains only the zlib-compressed bytes (no header wrapper). Files are
 created read-only (`0444`) to emphasize immutability.
 
-The local store is append-only and content-addressed: storing the same object
-twice writes the same path and returns the same digest. The local backend stores
-loose objects only. Separately, `internal/packfile` reads and writes Git packfiles
-for HTTP transport, resolves supported deltas, and expands fetched objects into
-the loose store. Persistent packfile storage and alternate object stores are not
-implemented yet.
+The loose-object store is append-only and content-addressed: storing the
+same object twice addresses the same path and returns the same digest. The
+application wraps this store in `storage.PackStore`, which also reads validated
+Git packfiles through their v2 indexes and persists received packs under
+`.vstodo/objects/pack`. Newly created objects remain loose; HTTP fetch validates
+and publishes an incoming pack and index before advancing remote-tracking refs.
+The pack reader currently decodes a complete pack to resolve objects and deltas,
+so large packs can require substantial temporary memory. Pack repacking,
+expiration, alternates, and bounded-memory random-access lookup are not
+implemented.
 
 ## Object type details
 
