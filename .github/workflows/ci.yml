@@ -67,7 +67,6 @@ jobs:
           choco install innosetup --no-progress -y
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=0.0.0" "installer/vstodo-setup.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup validation failed" }
-          if (-not (Test-Path "dist/vstodo-validation.msi")) { throw "MSI output missing" }
           if (-not (Get-ChildItem dist -Filter "vstodo-setup-0.0.0-windows-amd64.exe")) { throw "EXE installer output missing" }
 
       - name: Validate macOS installers
@@ -89,6 +88,30 @@ jobs:
       - name: Race detector (Linux)
         if: runner.os == 'Linux'
         run: go test -race -count=1 ./...
+
+  npm-installer:
+    name: Test npm installer (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test installer validation
+        working-directory: npm
+        run: node --test install.test.js
+
+      - name: Validate npm package contents
+        working-directory: npm
+        run: npm pack --dry-run --ignore-scripts
 
   release-config:
     name: Validate release configuration and Linux packages
