@@ -107,8 +107,8 @@ async function readText(url, maxBytes) {
 }
 
 function checksumFor(manifest, assetName) {
-  for (const line of manifest.split(/\\r?\\n/)) {
-    const match = /^([a-fA-F0-9]{64})\\s+\\*?(.+?)\\s*$/.exec(line);
+  for (const line of manifest.split(/\r?\n/)) {
+    const match = /^([a-fA-F0-9]{64})\s+\*?(.+?)\s*$/.exec(line);
     if (match && path.posix.basename(match[2]) === assetName) {
       return match[1].toLowerCase();
     }
