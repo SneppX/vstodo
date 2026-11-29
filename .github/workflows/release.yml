@@ -44,30 +44,39 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   windows-installers:
-    name: Build Windows EXE and MSI installers
+    name: Build Windows ${{ matrix.arch }} EXE and MSI installers
     needs: goreleaser
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            wix_platform: x64
+          - arch: arm64
+            wix_platform: arm64
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
 
-      - name: Download Windows binary
+      - name: Download Windows binary archive
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${RELEASE_TAG#v}"
           mkdir -p dist
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "vstodo_${VERSION}_windows_amd64.zip" --dir dist
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "vstodo_${VERSION}_windows_${{ matrix.arch }}.zip" --dir dist
 
-      - name: Extract binary
+      - name: Extract binaries
         shell: pwsh
         run: |
           $archive = Get-ChildItem dist -Filter *.zip | Select-Object -First 1
           Expand-Archive -Path $archive.FullName -DestinationPath dist -Force
           if (-not (Test-Path "dist/vstodo.exe")) { throw "vstodo.exe missing from release archive" }
+          if (-not (Test-Path "dist/vstodo-installer.exe")) { throw "vstodo-installer.exe missing from release archive" }
 
       - name: Build MSI with WiX
         shell: pwsh
@@ -75,7 +84,7 @@ jobs:
           $version = $env:RELEASE_TAG.TrimStart("v")
           $binary = (Resolve-Path 'dist/vstodo.exe').Path
           $installerBinary = (Resolve-Path 'dist/vstodo-installer.exe').Path
-          dotnet build installer/vstodo.wixproj -c Release -p:VSTodoVersion=$version -p:VSTodoBinaryPath="$binary" -p:VSTodoInstallerBinaryPath="$installerBinary" -p:OutputPath=..\dist\ -p:OutputName="vstodo-$version-windows-amd64"
+          dotnet build installer/vstodo.wixproj -c Release -p:InstallerPlatform=${{ matrix.wix_platform }} -p:VSTodoVersion=$version -p:VSTodoBinaryPath="$binary" -p:VSTodoInstallerBinaryPath="$installerBinary" -p:OutputPath=..\dist\ -p:OutputName="vstodo-$version-windows-${{ matrix.arch }}"
           if ($LASTEXITCODE -ne 0) { throw "WiX MSI build failed with exit code $LASTEXITCODE" }
 
       - name: Build EXE installer with Inno Setup
@@ -83,7 +92,7 @@ jobs:
         run: |
           choco install innosetup --no-progress -y
           $version = $env:RELEASE_TAG.TrimStart("v")
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "installer/vstodo-setup.iss"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "/DAppArch=${{ matrix.arch }}" "installer/vstodo-setup.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
 
       - name: Upload Windows installers
@@ -92,7 +101,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${RELEASE_TAG#v}"
-          gh release upload "$RELEASE_TAG" "dist/vstodo-${VERSION}-windows-amd64.msi" "dist/vstodo-setup-${VERSION}-windows-amd64.exe" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$RELEASE_TAG" "dist/vstodo-${VERSION}-windows-${{ matrix.arch }}.msi" "dist/vstodo-setup-${VERSION}-windows-${{ matrix.arch }}.exe" --repo "$GITHUB_REPOSITORY" --clobber
 
   macos-installers:
     name: Build macOS PKG and DMG installers
