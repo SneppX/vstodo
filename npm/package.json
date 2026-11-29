@@ -1,6 +1,6 @@
 {
   "name": "vstodo",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "VSTodo - an independent version control system built in Go",
   "license": "MIT",
   "repository": {
@@ -13,9 +13,6 @@
   },
   "bin": {
     "vstodo": "bin/vstodo.js"
-  },
-  "scripts": {
-    "postinstall": "node install.js"
   },
   "files": [
     "bin/",

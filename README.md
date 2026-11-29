@@ -15,7 +15,7 @@ Download a verified installer or portable archive from the [latest release](http
 
 | Platform | Available release formats |
 | --- | --- |
-| Windows x64 / ARM64 | EXE and MSI installers (x64); ZIP archives (x64 and ARM64) |
+| Windows x64 / ARM64 | EXE and MSI installers; ZIP archives (x64 and ARM64) |
 | Linux x64 / ARM64 | DEB, RPM, APK, Arch package, TAR.GZ |
 | macOS Intel / Apple Silicon | PKG installer, DMG, TAR.GZ |
 
@@ -23,14 +23,15 @@ See [Windows installation](windows-Install-README.md), [Linux installation](linu
 
 ### npm installation
 
-A cross-platform npm wrapper is implemented and tested in CI. Its first public npm publication is still pending publisher authentication. Once published, the global installation command will be:
+Install the published cross-platform package globally:
 
 ```sh
 npm install -g vstodo
 vstodo --help
+vstodo --version
 ```
 
-Until the package appears on npm, use the official GitHub release downloads above.
+The wrapper downloads the matching native executable on first use and verifies its SHA-256 checksum. It does not rely on npm lifecycle scripts, so npm install-script approval settings do not block native setup. Run `vstodo --update` to update an npm-managed installation.
 
 Verify downloaded assets using the SHA-256 entries in `checksums.txt`. Packages are not yet code-signed or notarized.
 
@@ -45,6 +46,7 @@ Verify downloaded assets using the SHA-256 entries in `checksums.txt`. Packages 
 - HTTP smart-transport reference discovery, clone, fetch, push and pull
 - GitHub authentication using `VSTODO_GITHUB_TOKEN` or `GITHUB_TOKEN`
 - A native VSTodo installer CLI for user-scoped install, upgrade, repair, verification and uninstall
+- Global help, repository integrity checks and SHA-256-verified release updates
 
 ## Adopt an existing Git repository
 
