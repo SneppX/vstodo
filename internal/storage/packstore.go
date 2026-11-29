@@ -232,8 +232,13 @@ func (s *PackStore) findPack(id sha1.Digest) (*packfile.Pack, error) {
 	if pack.Checksum != idx.PackChecksum {
 		return nil, fmt.Errorf("storage: pack checksum does not match index %s", idxPath)
 	}
-	if _, ok := pack.Lookup(id); !ok {
+	packed, ok := pack.Lookup(id)
+	if !ok {
 		return nil, fmt.Errorf("storage: index %s references an object missing from its pack", idxPath)
+	}
+	indexOffset, indexCRC, ok := idx.FindEntry(id)
+	if !ok || indexOffset != packed.Offset || indexCRC != packed.CRC32 {
+		return nil, fmt.Errorf("storage: pack index entry for %s does not match its pack", id.Hex())
 	}
 	var decodedSize uint64
 	for _, packed := range pack.Objects {
