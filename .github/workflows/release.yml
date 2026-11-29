@@ -193,6 +193,19 @@ jobs:
         with:
           subject-path: dist/*
 
+      - name: Install patched GitHub CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes gh
+          version="$(gh version | awk 'NR == 1 { print $3 }')"
+          if dpkg --compare-versions "$version" lt "2.102.0"; then
+            echo "GitHub CLI $version is vulnerable; version 2.102.0 or newer is required."
+            exit 1
+          fi
+          echo "Using patched GitHub CLI $version."
+
       - name: Verify signed provenance for every release asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
