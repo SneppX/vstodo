@@ -11,7 +11,7 @@ VSTodo is an independent version control system with its own implementation of v
 
 ## Installation
 
-Download a verified installer or portable archive from the [latest release](https://github.com/SneppX/vstodo/releases/latest).
+Download an installer or portable archive from the [latest release](https://github.com/SneppX/vstodo/releases/latest). New releases include signed provenance; older releases may not.
 
 | Platform | Available release formats |
 | --- | --- |
@@ -31,6 +31,15 @@ sha256sum --check checksums.txt
 gh attestation verify ./vstodo_<version>_linux_amd64.tar.gz -R SneppX/vstodo --bundle ./attestation.sigstore.json --signer-workflow SneppX/vstodo/.github/workflows/release.yml
 ```
 
+On Windows PowerShell, verify the downloaded installer with the same bundle:
+
+```powershell
+gh attestation verify .\\vstodo-setup-<version>-windows-amd64.exe -R SneppX/vstodo --bundle .\\attestation.sigstore.json --signer-workflow SneppX/vstodo/.github/workflows/release.yml
+Get-FileHash .\\vstodo-setup-<version>-windows-amd64.exe -Algorithm SHA256
+```
+
+The attestation bundle is a detached Sigstore object and is intentionally not listed in its own checksum manifest.
+
 Use the exact asset filename you downloaded. GitHub CLI can also fetch the attestation online without the `--bundle` option. Older releases created before provenance was enabled may not have an attestation bundle.
 
 These attestations verify the release workflow identity and build provenance. They are not Windows Authenticode signatures or Apple Developer ID signatures/notarization; those operating-system trust layers are separate and are not included yet.
@@ -46,7 +55,7 @@ These attestations verify the release workflow identity and build provenance. Th
 - HTTP smart-transport reference discovery, clone, fetch, push and pull
 - GitHub authentication using `VSTODO_GITHUB_TOKEN` or `GITHUB_TOKEN`
 - A native VSTodo installer CLI for user-scoped install, upgrade, repair, verification and uninstall
-- Global help, repository integrity checks and SHA-256-verified release updates
+- Global help, repository integrity checks, and Sigstore-verified release updates with SHA-256 asset validation
 
 ## Adopt an existing Git repository
 

@@ -329,7 +329,7 @@ func printCommandHelp(args []string) {
 	}
 
 	help := map[string]string{
-		"update":      "Usage: vstodo --update [--check]\nCheck GitHub Releases and install a checksum-verified update.\n",
+		"update":      "Usage: vstodo --update [--check]\nCheck GitHub Releases and install a Sigstore-verified update with SHA-256 asset validation.\n",
 		"init":        "Usage: vstodo init [path]\nInitialize a new VSTodo repository.\n",
 		"clone":       "Usage: vstodo clone <url> [directory]\nClone a remote VSTodo repository.\n",
 		"adopt":       "Usage: vstodo adopt [path]\nAdopt an existing Git repository without replacing .git.\n",

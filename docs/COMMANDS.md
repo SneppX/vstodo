@@ -36,11 +36,14 @@ vstodo --update --check
 ~~~
 
 Query the latest stable GitHub release and compare it with the installed version.
-The default operation downloads the matching platform installer or package,
-verifies its SHA-256 digest against the release checksums.txt manifest, and
-starts the supported installer. Use --check to report availability without
-changing the installation. Unsupported or unmanaged installations receive the
-official release URL instead of having an unknown executable overwritten.
+The default operation downloads checksums.txt and the Sigstore attestation bundle,
+verifies the manifest against the official VSTodo release workflow and exact
+version tag, then checks the selected installer or package against its SHA-256
+entry before starting the supported installer. Use --check to verify signed
+release metadata and report availability without downloading an installer or
+changing the installation. Older releases without signed provenance are refused.
+Unsupported or unmanaged installations receive the official release URL instead
+of having an unknown executable overwritten.
 
 ## Core commands
 

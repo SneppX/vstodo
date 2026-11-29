@@ -69,3 +69,18 @@ test("documentation explains global help, fsck and release updates", () => {
   assert.match(html, /vstodo --update --check/);
   assert.match(html, /vstodo fsck/);
 });
+
+test("release automation attests assets from the exact version tag", () => {
+  const releaseWorkflow = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8");
+  const tagWorkflow = fs.readFileSync(path.join(root, ".github", "workflows", "release-tag.yml"), "utf8");
+  assert.match(releaseWorkflow, /workflow_dispatch:/);
+  assert.equal((releaseWorkflow.match(/if: github\.ref_type == 'tag'/g) || []).length, 4);
+  assert.match(releaseWorkflow, /actions\/attest@1e69f48acb82d1966a394da916b4c1698aa569d6/);
+  assert.match(releaseWorkflow, /subject-path: dist\/\*/);
+  assert.match(releaseWorkflow, /gh attestation verify/);
+  assert.match(releaseWorkflow, /attestation\.sigstore\.json/);
+  assert.match(tagWorkflow, /gh workflow run release\.yml --repo "\$GITHUB_REPOSITORY" --ref "\$TAG"/);
+  assert.match(tagWorkflow, /git show "\$RELEASE_SHA:\.github\/workflows\/release\.yml"/);
+  assert.doesNotMatch(releaseWorkflow, /inputs\.tag/);
+});
+
