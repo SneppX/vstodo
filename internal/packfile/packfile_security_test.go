@@ -127,3 +127,45 @@ func TestReadIndexRejectsFanoutThatDoesNotMatchIDs(t *testing.T) {
 		t.Fatal("ReadIndex accepted a monotonic but inconsistent fan-out table")
 	}
 }
+
+func TestReadPackResolvesRefDeltaWhoseBaseAppearsLater(t *testing.T) {
+	baseData := bytes.Repeat([]byte("base-data-"), 64)
+	targetData := append(append([]byte(nil), baseData...), []byte("-extended")...)
+	baseID := object.ComputeID(object.BlobType, baseData)
+	delta := computeDelta(baseData, targetData)
+	compressedDelta, err := zlibCompress(delta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compressedBase, err := zlibCompress(baseData)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var body bytes.Buffer
+	body.WriteString("PACK")
+	if err := binary.Write(&body, binary.BigEndian, uint32(2)); err != nil {
+		t.Fatal(err)
+	}
+	if err := binary.Write(&body, binary.BigEndian, uint32(2)); err != nil {
+		t.Fatal(err)
+	}
+	body.Write(objHeader(ObjREFDelta, uint64(len(delta))))
+	body.Write(baseID[:])
+	body.Write(compressedDelta)
+	body.Write(objHeader(ObjBlob, uint64(len(baseData))))
+	body.Write(compressedBase)
+
+	pack, err := ReadPack(sealTestPack(body.Bytes()))
+	if err != nil {
+		t.Fatalf("ReadPack failed to resolve a forward REF_DELTA base: %v", err)
+	}
+	targetID := object.ComputeID(object.BlobType, targetData)
+	got, ok := pack.Lookup(targetID)
+	if !ok {
+		t.Fatalf("resolved pack is missing target object %s", targetID.Hex())
+	}
+	if !bytes.Equal(got.Data, targetData) {
+		t.Fatalf("resolved target = %q, want %q", got.Data, targetData)
+	}
+}
