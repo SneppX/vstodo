@@ -4,12 +4,14 @@ The vstodo npm package is a small distribution wrapper for the native VSTodo Go 
 
 ## Installation
 
-Install VSTodo globally from npm:
+After the first public npm publication, install VSTodo globally with:
 
 ```sh
 npm install -g vstodo
 vstodo --help
 ```
+
+**Publication status:** the npm wrapper is implemented and tested, but the unscoped `vstodo` package has not yet been published. The command above will become available after the initial npm publication succeeds.
 
 The package supports Linux, macOS, and Windows on x64 and ARM64 Node.js platforms. The installer selects the matching archive from the corresponding VSTodo GitHub Release. The release pipeline now builds native Windows EXE and MSI installers for x64 and ARM64; those assets will appear starting with the next release. Older releases may provide only the portable ARM64 ZIP.
 
