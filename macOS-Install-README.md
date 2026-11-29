@@ -37,4 +37,4 @@ vstodo --version
 
 ## Security note
 
-Packages are currently unsigned and are not notarized by Apple. macOS may warn before opening them. Do not bypass security prompts unless you have verified the release source and SHA-256 checksum.
+New releases include a Sigstore-signed build provenance bundle. Verify the checksum manifest and the exact PKG, DMG, or TAR.GZ asset with GitHub CLI before installing. Older releases may not include provenance. These attestations do not replace Apple Developer ID signing or notarization, which are not provided yet; macOS may still display security warnings.

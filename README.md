@@ -27,7 +27,7 @@ New releases produced by the release workflow include a Sigstore-signed SLSA pro
 
 ```sh
 gh attestation verify ./checksums.txt -R SneppX/vstodo --bundle ./attestation.sigstore.json --signer-workflow SneppX/vstodo/.github/workflows/release.yml
-sha256sum --check checksums.txt
+sha256sum --check --ignore-missing checksums.txt
 gh attestation verify ./vstodo_<version>_linux_amd64.tar.gz -R SneppX/vstodo --bundle ./attestation.sigstore.json --signer-workflow SneppX/vstodo/.github/workflows/release.yml
 ```
 

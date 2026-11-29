@@ -84,3 +84,8 @@ test("release automation attests assets from the exact version tag", () => {
   assert.doesNotMatch(releaseWorkflow, /inputs\.tag/);
 });
 
+test("release checksum regeneration removes a previous attestation bundle", () => {
+  const releaseWorkflow = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8");
+  assert.match(releaseWorkflow, /rm -f checksums\.txt attestation\.sigstore\.json/);
+});
+

@@ -49,10 +49,12 @@ vstodo --version
 
 ## Package verification
 
-Each release includes `checksums.txt`. Verify downloaded assets before installation:
+New releases include the Sigstore-signed `attestation.sigstore.json` bundle. Verify the checksum manifest and the package you downloaded before installation:
 
 ```sh
-sha256sum --check checksums.txt
+gh attestation verify ./checksums.txt -R SneppX/vstodo --bundle ./attestation.sigstore.json --signer-workflow SneppX/vstodo/.github/workflows/release.yml
+gh attestation verify ./vstodo_<version>_linux_amd64.deb -R SneppX/vstodo --bundle ./attestation.sigstore.json --signer-workflow SneppX/vstodo/.github/workflows/release.yml
+sha256sum --check --ignore-missing checksums.txt
 ```
 
-Packages are currently unsigned. Verify release checksums and publisher provenance before installing.
+Replace the example filename with the exact DEB, RPM, APK, Arch, or TAR.GZ asset you downloaded. Older releases may not include signed provenance. Linux packages are not yet signed with distribution-specific GPG or APK repository keys.
