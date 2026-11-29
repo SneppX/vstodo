@@ -3,7 +3,6 @@
 
 const crypto = require("crypto");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 const https = require("https");
 const { Transform } = require("stream");
@@ -235,6 +234,7 @@ function validateTarArchive(archive, allowed) {
     throw new Error("Tar archive contains an invalid number of entries.");
   }
   const seen = new Set();
+  let expandedBytes = 0;
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     validateArchiveName(name, allowed);
@@ -242,6 +242,12 @@ function validateTarArchive(archive, allowed) {
     seen.add(name);
     if (!details[i].startsWith("-")) throw new Error(`Tar archive contains a link or non-regular file: ${name}`);
     if (!details[i].endsWith(name)) throw new Error(`Tar archive listing could not be safely parsed: ${name}`);
+    const sizeMatch = /^\\S+\\s+\\S+\\s+(\\d+)\\s+/.exec(details[i]);
+    if (!sizeMatch) throw new Error(`Tar archive entry size could not be validated: ${name}`);
+    expandedBytes += Number(sizeMatch[1]);
+    if (!Number.isSafeInteger(expandedBytes) || expandedBytes > MAX_ARCHIVE_BYTES) {
+      throw new Error("Tar archive expands beyond the 256 MiB safety limit.");
+    }
   }
   if (!seen.has("vstodo")) throw new Error("Tar archive is missing the VSTodo executable.");
   return names;
@@ -260,7 +266,7 @@ function extract(archive, ext, outDir) {
     if (r.status !== 0) throw new Error("Failed to extract zip (unzip required)");
     return;
   }
-  const r = spawnSync("tar", ["-xzf", archive, "-C", outDir, "--no-same-owner", "--no-same-permissions"], { stdio: "inherit" });
+  const r = spawnSync("tar", ["-xzf", archive, "-C", outDir], { stdio: "inherit" });
   if (r.status !== 0) throw new Error("Failed to extract tar.gz");
 }
 
@@ -296,7 +302,7 @@ async function main() {
   const { name, url, manifestURL, ext } = platformAsset();
   const vendorDir = path.join(__dirname, "vendor");
   const archive = path.join(__dirname, name);
-  const stagingRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vstodo-install-"));
+  const stagingRoot = fs.mkdtempSync(path.join(__dirname, ".vstodo-install-"));
   const stagingVendor = path.join(stagingRoot, "vendor");
   console.log(`Downloading and verifying ${name}`);
   try {
