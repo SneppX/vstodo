@@ -1,8 +1,6 @@
 name: Publish npm package
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -40,7 +38,6 @@ jobs:
         shell: bash
         env:
           INPUT_TAG: ${{ inputs.tag }}
-          EVENT_RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
           if [[ -n "$INPUT_TAG" ]]; then
@@ -54,13 +51,6 @@ jobs:
               (cd npm && npm version "$VERSION" --no-git-tag-version --ignore-scripts)
             fi
             RELEASE_TAG="$INPUT_TAG"
-          elif [[ -n "$EVENT_RELEASE_TAG" ]]; then
-            RELEASE_TAG="$EVENT_RELEASE_TAG"
-            VERSION="${RELEASE_TAG#v}"
-            CURRENT_VERSION="$(node -p "require('./npm/package.json').version")"
-            if [[ "$CURRENT_VERSION" != "$VERSION" ]]; then
-              (cd npm && npm version "$VERSION" --no-git-tag-version --ignore-scripts)
-            fi
           else
             VERSION="$(node -p "require('./npm/package.json').version")"
             RELEASE_TAG="v$VERSION"
