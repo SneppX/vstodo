@@ -193,9 +193,22 @@ func checkoutHEAD(a *app.App) error {
 	return writeTreeToWorktree(a, obj.Data)
 }
 
+const (
+	maxWorktreeTreeDepth = 256
+	maxWorktreeFiles     = 1_000_000
+	maxWorktreeBytes     = 1 << 30
+)
+
 type worktreeFile struct {
 	path string
 	data []byte
+}
+
+type worktreeCollector struct {
+	files       []worktreeFile
+	seenPaths   map[string]bool
+	activeTrees map[sha1.Digest]bool
+	totalBytes  uint64
 }
 
 func writeTreeToWorktree(a *app.App, commitData []byte) error {
@@ -203,11 +216,15 @@ func writeTreeToWorktree(a *app.App, commitData []byte) error {
 	if err != nil {
 		return err
 	}
-	files := make([]worktreeFile, 0)
-	seen := make(map[string]bool)
-	if err := collectTreeFiles(a, treeID, nil, &files, seen); err != nil {
+	collector := &worktreeCollector{
+		files:       make([]worktreeFile, 0),
+		seenPaths:   make(map[string]bool),
+		activeTrees: make(map[sha1.Digest]bool),
+	}
+	if err := collectTreeFiles(a, treeID, nil, collector, 0); err != nil {
 		return err
 	}
+	files := collector.files
 
 	root, err := filepath.EvalSymlinks(a.Repo.Root)
 	if err != nil {
@@ -264,7 +281,16 @@ func objectTreeID(_ *app.App, commitData []byte) (sha1.Digest, error) {
 	return d, nil
 }
 
-func collectTreeFiles(a *app.App, treeID sha1.Digest, prefix []string, files *[]worktreeFile, seen map[string]bool) error {
+func collectTreeFiles(a *app.App, treeID sha1.Digest, prefix []string, collector *worktreeCollector, depth int) error {
+	if depth > maxWorktreeTreeDepth {
+		return fmt.Errorf("transport: tree nesting exceeds %d levels", maxWorktreeTreeDepth)
+	}
+	if collector.activeTrees[treeID] {
+		return fmt.Errorf("transport: tree cycle detected at %s", treeID.Hex())
+	}
+	collector.activeTrees[treeID] = true
+	defer delete(collector.activeTrees, treeID)
+
 	obj, err := a.Store.Load(treeID)
 	if err != nil {
 		return err
@@ -302,12 +328,12 @@ func collectTreeFiles(a *app.App, treeID sha1.Digest, prefix []string, files *[]
 		if mode != "100644" && mode != "100755" && mode != "120000" && !isDirectory {
 			return fmt.Errorf("transport: unsupported tree mode %q for %q", mode, path)
 		}
-		if _, exists := seen[path]; exists {
+		if _, exists := collector.seenPaths[path]; exists {
 			return fmt.Errorf("transport: duplicate tree path %q", path)
 		}
-		seen[path] = true
+		collector.seenPaths[path] = true
 		if isDirectory {
-			if err := collectTreeFiles(a, id, parts, files, seen); err != nil {
+			if err := collectTreeFiles(a, id, parts, collector, depth+1); err != nil {
 				return err
 			}
 			continue
@@ -319,7 +345,15 @@ func collectTreeFiles(a *app.App, treeID sha1.Digest, prefix []string, files *[]
 		if blob.Type != object.BlobType {
 			return fmt.Errorf("transport: file entry %q points to %s, not a blob", path, blob.Type)
 		}
-		*files = append(*files, worktreeFile{path: path, data: blob.Data})
+		if len(collector.files) >= maxWorktreeFiles {
+			return fmt.Errorf("transport: worktree contains more than %d files", maxWorktreeFiles)
+		}
+		size := uint64(len(blob.Data))
+		if size > maxWorktreeBytes-collector.totalBytes {
+			return fmt.Errorf("transport: worktree file data exceeds %d-byte safety limit", maxWorktreeBytes)
+		}
+		collector.totalBytes += size
+		collector.files = append(collector.files, worktreeFile{path: path, data: blob.Data})
 	}
 	return nil
 }
