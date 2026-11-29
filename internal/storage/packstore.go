@@ -16,7 +16,11 @@ import (
 	"vstodo/internal/sha1"
 )
 
-const maxCachedPackBytes uint64 = 64 << 20
+const (
+	maxCachedPackBytes uint64 = 64 << 20
+	maxPackFileBytes int64 = 1 << 30
+	maxPackIndexBytes int64 = 64 << 20
+)
 
 // PackStore keeps newly written objects loose and stores received packs
 // immutably under objects/pack. Pack files are published before their indexes;
@@ -71,6 +75,12 @@ func (s *PackStore) AllObjects() ([]sha1.Digest, error) {
 	seen := make(map[sha1.Digest]struct{}, len(ids))
 	for _, id := range ids {
 		seen[id] = struct{}{}
+	}
+	if err := ensureRealDirectory(s.PacksDir); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return ids, nil
+		}
+		return nil, fmt.Errorf("storage: unsafe pack directory: %w", err)
 	}
 	entries, err := os.ReadDir(s.PacksDir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -128,6 +138,9 @@ func (s *PackStore) StorePack(data []byte) (int, error) {
 	if s == nil || s.Loose == nil {
 		return 0, errors.New("storage: pack store has no loose store")
 	}
+	if int64(len(data)) > maxPackFileBytes {
+		return 0, fmt.Errorf("storage: pack exceeds %d-byte safety limit", maxPackFileBytes)
+	}
 	pack, err := packfile.ReadPack(data)
 	if err != nil {
 		return 0, fmt.Errorf("storage: validate pack: %w", err)
@@ -138,6 +151,9 @@ func (s *PackStore) StorePack(data []byte) (int, error) {
 	}
 	if err := os.MkdirAll(s.PacksDir, 0o755); err != nil {
 		return 0, fmt.Errorf("storage: create pack directory: %w", err)
+	}
+	if err := ensureRealDirectory(s.PacksDir); err != nil {
+		return 0, fmt.Errorf("storage: unsafe pack directory: %w", err)
 	}
 	stem := "pack-" + pack.Checksum.Hex()
 	packPath := filepath.Join(s.PacksDir, stem+".pack")
@@ -202,7 +218,10 @@ func (s *PackStore) findPack(id sha1.Digest) (*packfile.Pack, error) {
 		return cached, nil
 	}
 	s.mu.Unlock()
-	data, err := os.ReadFile(packPath)
+	if err := ensureRealDirectory(s.PacksDir); err != nil {
+		return nil, fmt.Errorf("storage: unsafe pack directory: %w", err)
+	}
+	data, err := readRegularFile(packPath, maxPackFileBytes)
 	if err != nil {
 		return nil, fmt.Errorf("storage: read indexed pack %s: %w", packPath, err)
 	}
@@ -251,7 +270,10 @@ func (s *PackStore) loadPackIndex(path string) (*packfile.PackIndex, error) {
 	}
 	s.mu.Unlock()
 
-	data, err := os.ReadFile(path)
+	if err := ensureRealDirectory(s.PacksDir); err != nil {
+		return nil, fmt.Errorf("storage: unsafe pack directory: %w", err)
+	}
+	data, err := readRegularFile(path, maxPackIndexBytes)
 	if err != nil {
 		return nil, fmt.Errorf("storage: read pack index %s: %w", path, err)
 	}
@@ -271,6 +293,12 @@ func (s *PackStore) loadPackIndex(path string) (*packfile.PackIndex, error) {
 }
 
 func (s *PackStore) findPackIndex(id sha1.Digest) (string, *packfile.PackIndex, error) {
+	if err := ensureRealDirectory(s.PacksDir); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil, nil
+		}
+		return "", nil, fmt.Errorf("storage: unsafe pack directory: %w", err)
+	}
 	entries, err := os.ReadDir(s.PacksDir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -323,7 +351,7 @@ func publishImmutable(path string, data []byte) error {
 	} else if !errors.Is(err, os.ErrExist) {
 		return err
 	}
-	existing, err := os.ReadFile(path)
+	existing, err := readRegularFile(path, int64(len(data)))
 	if err != nil {
 		return err
 	}
