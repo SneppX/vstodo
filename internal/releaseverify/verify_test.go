@@ -49,3 +49,25 @@ func TestVerifyBundleFixture(t *testing.T) {
 		t.Fatal("verification accepted an untrusted workflow identity")
 	}
 }
+
+func TestVerifyRejectsInvalidReleaseTags(t *testing.T) {
+	invalid := []string{
+		"1.2.3", "vv1.2.3", "v01.2.3", "v1.02.3", "v1.2.03",
+		"v1.2.3-", "v1.2.3-01", "v1.2.3-alpha..1", "v1.2.3+",
+		"v1.2.3+build..2", "v1.2.3+build+other", "v1.2.3-α",
+	}
+	for _, tag := range invalid {
+		if err := Verify(context.Background(), tag, []byte("manifest"), []byte("attestation")); err == nil {
+			t.Errorf("Verify accepted invalid release tag %q", tag)
+		}
+	}
+}
+
+func TestValidReleaseTag(t *testing.T) {
+	valid := []string{"v0.0.1", "v1.2.3-rc.1", "v1.2.3-alpha-beta+build.007"}
+	for _, tag := range valid {
+		if !validReleaseTag(tag) {
+			t.Errorf("validReleaseTag(%q) = false", tag)
+		}
+	}
+}

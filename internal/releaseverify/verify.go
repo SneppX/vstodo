@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
+	"strings"
 
 	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/root"
@@ -22,7 +22,66 @@ const (
 	slsaProvenancePredicate = "https://slsa.dev/provenance/v1"
 )
 
-var releaseTagPattern = regexp.MustCompile("^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$")
+
+
+// validReleaseTag enforces the SemVer 2.0 syntax used by release tags.
+func validReleaseTag(tag string) bool {
+	value := strings.TrimPrefix(tag, "v")
+	if value == tag || value == "" {
+		return false
+	}
+	if coreAndPrerelease, build, found := strings.Cut(value, "+"); found {
+		if build == "" || strings.Contains(build, "+") || !validReleaseIdentifiers(build, false) {
+			return false
+		}
+		value = coreAndPrerelease
+	}
+	core, prerelease, hasPrerelease := strings.Cut(value, "-")
+	if hasPrerelease && !validReleaseIdentifiers(prerelease, true) {
+		return false
+	}
+	parts := strings.Split(core, ".")
+	if len(parts) != 3 {
+		return false
+	}
+	for _, part := range parts {
+		if part == "" || !releaseASCIIDigits(part) || (len(part) > 1 && part[0] == '0') {
+			return false
+		}
+	}
+	return true
+}
+
+func validReleaseIdentifiers(value string, prerelease bool) bool {
+	for _, identifier := range strings.Split(value, ".") {
+		if identifier == "" {
+			return false
+		}
+		numeric := true
+		for i := 0; i < len(identifier); i++ {
+			c := identifier[i]
+			if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-') {
+				return false
+			}
+			if c < '0' || c > '9' {
+				numeric = false
+			}
+		}
+		if prerelease && numeric && len(identifier) > 1 && identifier[0] == '0' {
+			return false
+		}
+	}
+	return true
+}
+
+func releaseASCIIDigits(value string) bool {
+	for i := 0; i < len(value); i++ {
+		if value[i] < '0' || value[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
 
 // Verify checks that manifest is attested by the official VSTodo release workflow
 // for the exact version tag. It verifies the Sigstore certificate, transparency
@@ -31,7 +90,7 @@ func Verify(ctx context.Context, tag string, manifest, attestation []byte) error
 	if ctx == nil {
 		return errors.New("verification context is required")
 	}
-	if !releaseTagPattern.MatchString(tag) {
+	if !validReleaseTag(tag) {
 		return fmt.Errorf("invalid release tag %q", tag)
 	}
 	if len(manifest) == 0 || len(manifest) > maxManifestSize {
