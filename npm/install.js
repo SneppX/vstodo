@@ -206,10 +206,16 @@ function validateZipArchive(data, allowed) {
     expandedBytes += uncompressedSize;
     if (expandedBytes > MAX_ARCHIVE_BYTES) throw new Error("ZIP archive expands beyond the 256 MiB safety limit.");
     if (localOffset + 30 > data.length || data.readUInt32LE(localOffset) !== 0x04034b50) throw new Error("ZIP local file header is invalid.");
+    const localFlags = data.readUInt16LE(localOffset + 6);
+    const localMethod = data.readUInt16LE(localOffset + 8);
+    const localCompressedSize = data.readUInt32LE(localOffset + 18);
+    const localUncompressedSize = data.readUInt32LE(localOffset + 22);
     const localNameLength = data.readUInt16LE(localOffset + 26);
     const localExtraLength = data.readUInt16LE(localOffset + 28);
     const localName = data.subarray(localOffset + 30, localOffset + 30 + localNameLength);
-    if (!localName.equals(nameBytes) || localOffset + 30 + localNameLength + localExtraLength + compressedSize > data.length) {
+    if (!localName.equals(nameBytes) || localFlags !== flags || localMethod !== method ||
+        ((flags & 0x08) === 0 && (localCompressedSize !== compressedSize || localUncompressedSize !== uncompressedSize)) ||
+        localOffset + 30 + localNameLength + localExtraLength + compressedSize > centralOffset) {
       throw new Error(`ZIP local and central headers disagree for ${name}`);
     }
     offset = endEntry;
