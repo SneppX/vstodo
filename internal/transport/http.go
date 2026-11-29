@@ -27,9 +27,9 @@ type RemoteRef struct {
 }
 
 const (
-	maxRemotePackSize  = 1 << 30
-	maxRemoteWantIDs   = 10_000
-	maxRemoteHaveIDs   = 100_000
+	maxRemotePackSize     = 1 << 30
+	maxRemoteWantIDs      = 10_000
+	maxRemoteHaveIDs      = 100_000
 	maxReceiveStatusBytes = 8 << 20
 )
 
