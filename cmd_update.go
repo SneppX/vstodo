@@ -393,7 +393,7 @@ func launchVSTodoUpdate(path, method string) error {
 	case "rpm":
 		return runVSTodoPackageInstaller("rpm", "-Uvh", path)
 	case "pacman":
-		return runVSTodoPackageInstaller("pacman", "-U", "--noconfirm", path)
+		return runVSTodoPackageInstaller("pacman", "-U", path)
 	default:
 		return fmt.Errorf("unsupported installer type %q", method)
 	}
