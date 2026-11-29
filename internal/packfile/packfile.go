@@ -1137,6 +1137,9 @@ func ReadIndex(data []byte) (*PackIndex, error) {
 			return nil, errors.New("packfile: object IDs are not strictly sorted")
 		}
 	}
+	if fanout != computeFanout(ids) {
+		return nil, errors.New("packfile: fan-out table does not match object IDs")
+	}
 	crcs := make([]uint32, int(n))
 	for i := range crcs {
 		crcs[i] = binary.BigEndian.Uint32(data[off : off+4])
