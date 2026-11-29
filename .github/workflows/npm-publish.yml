@@ -137,10 +137,9 @@ jobs:
             const response = await fetch("https://registry.npmjs.org/vstodo/" + process.env.VERSION);
             if (response.status === 200) {
               console.log("vstodo@" + process.env.VERSION + " is already published; skipping duplicate publication.");
-              process.stdout.write("skip=true\\n");
-              process.env.GITHUB_OUTPUT && await import("node:fs").then(({appendFileSync}) => appendFileSync(process.env.GITHUB_OUTPUT, "skip=true\\n"));
+              process.env.GITHUB_OUTPUT && await import("node:fs").then(({appendFileSync}) => appendFileSync(process.env.GITHUB_OUTPUT, "skip=true\n"));
             } else if (response.status === 404) {
-              process.env.GITHUB_OUTPUT && await import("node:fs").then(({appendFileSync}) => appendFileSync(process.env.GITHUB_OUTPUT, "skip=false\\n"));
+              process.env.GITHUB_OUTPUT && await import("node:fs").then(({appendFileSync}) => appendFileSync(process.env.GITHUB_OUTPUT, "skip=false\n"));
             } else {
               throw new Error("npm registry returned HTTP " + response.status);
             }
