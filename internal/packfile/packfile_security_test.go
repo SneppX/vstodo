@@ -132,10 +132,19 @@ func TestReadPackResolvesRefDeltaWhoseBaseAppearsLater(t *testing.T) {
 	baseData := bytes.Repeat([]byte("base-data-"), 64)
 	targetData := append(append([]byte(nil), baseData...), []byte("-extended")...)
 	baseID := object.ComputeID(object.BlobType, baseData)
-	delta, err := computeDelta(baseData, targetData)
-	if err != nil {
-		t.Fatal(err)
+	var deltaBuffer bytes.Buffer
+	writeVarInt(&deltaBuffer, uint64(len(baseData)))
+	writeVarInt(&deltaBuffer, uint64(len(targetData)))
+	for offset := 0; offset < len(targetData); {
+		chunkSize := len(targetData) - offset
+		if chunkSize > 127 {
+			chunkSize = 127
+		}
+		deltaBuffer.WriteByte(byte(chunkSize))
+		deltaBuffer.Write(targetData[offset : offset+chunkSize])
+		offset += chunkSize
 	}
+	delta := deltaBuffer.Bytes()
 	compressedDelta, err := zlibCompress(delta)
 	if err != nil {
 		t.Fatal(err)
