@@ -70,7 +70,7 @@ func TestLooseStoreRejectsSymlinkedObjectDirectory(t *testing.T) {
 	if err := os.Symlink(targetDir, filepath.Join(objectsDir, id.Hex()[:2])); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if err := store.Store(&object.Object{Type: object.BlobType, Data: []byte("object")}); err == nil {
+	if _, err := store.Store(&object.Object{Type: object.BlobType, Data: []byte("object")}); err == nil {
 		t.Fatal("Store accepted a symlinked object prefix directory")
 	}
 }
