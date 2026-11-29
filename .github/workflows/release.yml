@@ -84,7 +84,7 @@ jobs:
           $version = $env:RELEASE_TAG.TrimStart("v")
           $binary = (Resolve-Path 'dist/vstodo.exe').Path
           $installerBinary = (Resolve-Path 'dist/vstodo-installer.exe').Path
-          dotnet build installer/vstodo.wixproj -c Release -p:InstallerPlatform=${{ matrix.wix_platform }} -p:VSTodoVersion=$version -p:VSTodoBinaryPath="$binary" -p:VSTodoInstallerBinaryPath="$installerBinary" -p:OutputPath=..\dist\ -p:OutputName="vstodo-$version-windows-${{ matrix.arch }}"
+          dotnet build installer/vstodo.wixproj -c Release -p:Platform=${{ matrix.wix_platform }} -p:InstallerPlatform=${{ matrix.wix_platform }} -p:VSTodoVersion=$version -p:VSTodoBinaryPath="$binary" -p:VSTodoInstallerBinaryPath="$installerBinary" -p:OutputPath=..\dist\ -p:OutputName="vstodo-$version-windows-${{ matrix.arch }}"
           if ($LASTEXITCODE -ne 0) { throw "WiX MSI build failed with exit code $LASTEXITCODE" }
 
       - name: Build EXE installer with Inno Setup
