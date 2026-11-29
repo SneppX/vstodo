@@ -303,6 +303,7 @@ async function main() {
   const { name, url, manifestURL, ext } = platformAsset();
   const vendorDir = path.join(__dirname, "vendor");
   const archive = path.join(__dirname, name);
+  try { fs.rmSync(archive, { force: true }); } catch {}
   const stagingRoot = fs.mkdtempSync(path.join(__dirname, ".vstodo-install-"));
   const stagingVendor = path.join(stagingRoot, "vendor");
   console.log(`Downloading and verifying ${name}`);
@@ -320,6 +321,23 @@ async function main() {
     extract(archive, ext, stagingVendor);
     const binName = process.platform === "win32" ? "vstodo.exe" : "vstodo";
     const binPath = path.join(stagingVendor, binName);
+    const extractedEntries = fs.readdirSync(stagingVendor, { withFileTypes: true });
+    if (extractedEntries.length === 0 || extractedEntries.length > MAX_ARCHIVE_ENTRIES) {
+      throw new Error("Extracted archive contains an invalid number of files.");
+    }
+    let extractedBytes = 0;
+    for (const entry of extractedEntries) {
+      validateArchiveName(entry.name, allowed);
+      const entryPath = path.join(stagingVendor, entry.name);
+      const stat = fs.lstatSync(entryPath);
+      if (entry.isSymbolicLink() || !stat.isFile()) {
+        throw new Error(`Extracted archive contains a non-regular file: ${entry.name}`);
+      }
+      extractedBytes += stat.size;
+      if (!Number.isSafeInteger(extractedBytes) || extractedBytes > MAX_ARCHIVE_BYTES) {
+        throw new Error("Extracted archive exceeds the 256 MiB safety limit.");
+      }
+    }
     const stat = fs.lstatSync(binPath);
     if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Downloaded VSTodo executable is not a regular file.");
     if (process.platform !== "win32") fs.chmodSync(binPath, 0o755);
