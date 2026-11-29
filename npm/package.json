@@ -5,9 +5,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SneppX/vstodo.git"
+    "url": "https://github.com/SneppX/vstodo"
   },
-  "homepage": "https://github.com/SneppX/vstodo#readme",
+  "homepage": "https://sneppx.github.io/vstodo/",
   "bugs": {
     "url": "https://github.com/SneppX/vstodo/issues"
   },
@@ -33,5 +33,14 @@
   ],
   "engines": {
     "node": ">=18"
-  }
+  },
+  "keywords": [
+    "vstodo",
+    "version-control",
+    "git",
+    "vcs",
+    "command-line",
+    "cli",
+    "developer-tools"
+  ]
 }
