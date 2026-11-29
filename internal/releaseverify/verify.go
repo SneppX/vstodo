@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/sigstore/sigstore-go/pkg/bundle"
@@ -21,8 +22,6 @@ const (
 	releaseWorkflowPath     = "https://github.com/SneppX/vstodo/.github/workflows/release.yml"
 	slsaProvenancePredicate = "https://slsa.dev/provenance/v1"
 )
-
-
 
 // validReleaseTag enforces the SemVer 2.0 syntax used by release tags.
 func validReleaseTag(tag string) bool {
