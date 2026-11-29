@@ -47,6 +47,15 @@ jobs:
             exit 1
           fi
 
+          if ! git show "$RELEASE_SHA:.github/workflows/release.yml" | grep -Fq "uses: actions/attest@"; then
+            echo "Refusing to tag a release commit without the signed release workflow."
+            exit 1
+          fi
+          if ! git show "$RELEASE_SHA:.github/workflows/release.yml" | grep -Fq "workflow_dispatch:"; then
+            echo "Refusing to dispatch a release workflow absent from the version tag."
+            exit 1
+          fi
+
           if git show-ref --verify --quiet "refs/tags/$TAG"; then
             EXISTING_SHA="$(git rev-list -n 1 "$TAG")"
             if [[ "$EXISTING_SHA" != "$RELEASE_SHA" ]]; then
@@ -74,5 +83,5 @@ jobs:
             exit 0
           fi
           TAG="${BASH_REMATCH[1]}"
-          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main --field tag="$TAG"
-          echo "Dispatched native release workflow for $TAG."
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+          echo "Dispatched signed native release workflow from tag $TAG."

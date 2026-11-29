@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 env:
   RELEASE_TAG: ${{ github.ref_name }}
@@ -15,6 +16,7 @@ permissions:
 
 jobs:
   goreleaser:
+    if: github.ref_type == 'tag'
     name: Build binaries and Linux packages
     runs-on: ubuntu-latest
     steps:
@@ -40,6 +42,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   windows-installers:
+    if: github.ref_type == 'tag'
     name: Build Windows ${{ matrix.arch }} EXE and MSI installers
     needs: goreleaser
     runs-on: windows-latest
@@ -100,6 +103,7 @@ jobs:
           gh release upload "$RELEASE_TAG" "dist/vstodo-${VERSION}-windows-${{ matrix.arch }}.msi" "dist/vstodo-setup-${VERSION}-windows-${{ matrix.arch }}.exe" --repo "$GITHUB_REPOSITORY" --clobber
 
   macos-installers:
+    if: github.ref_type == 'tag'
     name: Build macOS PKG and DMG installers
     needs: goreleaser
     runs-on: macos-latest
@@ -147,6 +151,7 @@ jobs:
           gh release upload "$RELEASE_TAG" "dist/vstodo-${VERSION}-macos-${{ matrix.arch }}.pkg" "dist/vstodo-${VERSION}-macos-${{ matrix.arch }}.dmg" --repo "$GITHUB_REPOSITORY" --clobber
 
   release-checksums:
+    if: github.ref_type == 'tag'
     name: Generate checksums for every release asset
     needs:
       - windows-installers
