@@ -38,7 +38,7 @@
     <section class="section compact-section">
       <div class="section-heading"><p class="eyebrow">Package guide</p><h2>Which file should I choose?</h2></div>
       <div class="guide-grid">
-        <article class="guide-card"><h3>Windows</h3><p>Use the EXE setup wizard or MSI installer on x64. Portable ZIP archives are available for x64 and ARM64.</p></article>
+        <article class="guide-card"><h3>Windows</h3><p>Use the EXE setup wizard or MSI installer on x64 and ARM64. Portable ZIP archives are also available for both architectures.</p></article>
         <article class="guide-card"><h3>macOS</h3><p>Use the PKG installer or open the DMG image. Choose amd64 for Intel Macs and arm64 for Apple Silicon.</p></article>
         <article class="guide-card"><h3>Linux</h3><p>Choose DEB, RPM, APK or Arch packages for your distribution, or use the portable TAR.GZ archive.</p></article>
       </div>
@@ -47,8 +47,12 @@
   
     <section class="section compact-section" aria-labelledby="npm-install">
       <div class="section-heading"><p class="eyebrow">npm package</p><h2 id="npm-install">Install from your terminal</h2></div>
-      <p>The cross-platform npm wrapper is implemented and tested. Its first public npm publication is pending publisher authentication. Once published, install it globally with <code>npm install -g vstodo</code>.</p>
-      <p class="notice">Until the package is published, use the official release downloads above. The npm command is not available yet.</p>
+      <p>Install the published cross-platform package globally. The wrapper downloads the matching native VSTodo executable on first use and verifies its SHA-256 checksum. It does not require npm lifecycle scripts.</p>
+      <pre><code>npm install -g vstodo
+vstodo --help
+vstodo --version
+vstodo --update</code></pre>
+      <p class="notice">Use <code>vstodo --update --check</code> to check GitHub Releases without installing an update.</p>
     </section>
   </main>
   <footer class="site-footer"><a class="brand" href="index.html"><span class="brand-mark">V</span><span>VSTodo</span></a><p>Need help? Read the <a href="docs.html">documentation</a> or open a <a href="https://github.com/SneppX/vstodo/issues">GitHub issue</a>.</p><small>© 2026 SneppX · MIT License</small></footer>

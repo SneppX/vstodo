@@ -6,6 +6,43 @@ repository in the current directory or an ancestor; `init` is the exception.
 
 Run `vstodo help` for the command overview. This document provides the detailed reference.
 
+## Global commands
+
+These commands work from any directory; they do not require a VSTodo repository.
+
+### Help
+
+~~~sh
+vstodo --help
+vstodo help status
+vstodo status --help
+~~~
+
+Show the complete command list or the usage summary for a specific command.
+
+### Version
+
+~~~sh
+vstodo --version
+~~~
+
+Print the installed VSTodo version.
+
+### Update
+
+~~~sh
+vstodo --update
+vstodo --update --check
+~~~
+
+Query the latest stable GitHub release and compare it with the installed version.
+The default operation downloads the matching platform installer or package,
+verifies its SHA-256 digest against the release checksums.txt manifest, and
+starts the supported installer. Use --check to report availability without
+changing the installation. npm-managed installs update through npm; unsupported
+or unmanaged installations receive the official release URL instead of having
+an unknown executable overwritten.
+
 ## Core commands
 
 ### init
