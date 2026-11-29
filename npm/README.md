@@ -47,6 +47,6 @@ After the initial package exists on npm, open its settings and add a GitHub Acti
 
 **Initial publication / fallback**
 
-For the initial publication, add an npm granular access token with package publish permission as the GitHub repository secret `NPM_TOKEN`. After the package is created, configure OIDC trusted publishing, set `NPM_TRUSTED_PUBLISHING=true`, and remove the long-lived token. If neither authentication method is configured, the workflow validates the package and release but safely defers publication instead of failing.
+For the initial publication, add an npm granular access token with package publish permission (and bypass-2FA enabled if your npm account requires it) as the GitHub repository secret `NPM_TOKEN`. After the package is created, configure OIDC trusted publishing, set `NPM_TRUSTED_PUBLISHING=true`, and remove the long-lived token. If neither authentication method is configured, the workflow validates the package and release but safely defers publication instead of failing.
 
 The workflow checks for publication after a push to `main` or a published GitHub Release, and it can also be started manually with a release tag. It skips versions already present on npm and waits for the matching GitHub Release assets before publishing.
