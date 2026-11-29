@@ -90,7 +90,8 @@ const (
 	maxPackObjects         = 1_000_000
 	maxPackObjectSize      = object.MaxObjectSize
 	maxPackDecodedSize     = 1 << 30
-	maxPackDeltaCandidates = 64
+	maxPackDeltaCandidates       = 16
+	maxPackDeltaSearchObjectSize = 8 << 20
 )
 
 func (t ObjectType) String() string {
@@ -237,9 +238,12 @@ func (w *PackWriter) encodeObject(obj *object.Object, placed []packedPlaced, cur
 	var baseOff uint64
 	var deltaData []byte
 	checkedCandidates := 0
-	for i := len(placed) - 1; i >= 0 && checkedCandidates < maxPackDeltaCandidates; i-- {
+	for i := len(placed) - 1; len(obj.Data) <= maxPackDeltaSearchObjectSize && i >= 0 && checkedCandidates < maxPackDeltaCandidates; i-- {
 		checkedCandidates++
 		p := placed[i]
+		if len(p.obj.Data) > maxPackDeltaSearchObjectSize {
+			continue
+		}
 		if p.obj.Type != obj.Type {
 			continue
 		}
