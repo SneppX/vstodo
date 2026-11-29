@@ -11,7 +11,7 @@ npm install --global vstodo
 vstodo --help
 ```
 
-The package supports Linux, macOS, and Windows on x64 and ARM64 Node.js platforms. The installer selects the matching archive from the corresponding VSTodo GitHub Release. Windows x64 and ARM64 also have native EXE and MSI installers for users who prefer system installation over the portable archive.
+The package supports Linux, macOS, and Windows on x64 and ARM64 Node.js platforms. The installer selects the matching archive from the corresponding VSTodo GitHub Release. The release pipeline now builds native Windows EXE and MSI installers for x64 and ARM64; those assets will appear starting with the next release. Older releases may provide only the portable ARM64 ZIP.
 
 ## Installation security
 
