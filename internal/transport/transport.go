@@ -5,6 +5,7 @@ package transport
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -125,18 +126,52 @@ func copyRefs(src, dst *ref.Store) error {
 // copyHEAD copies the HEAD ref from src into dst.
 func copyHEAD(src, dst *ref.Store) error {
 	headPath := filepath.Join(src.GitDir, "HEAD")
-	b, err := os.ReadFile(headPath)
+	info, err := os.Lstat(headPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
 		return err
 	}
-	dstHEAD := filepath.Join(dst.GitDir, "HEAD")
-	if err := os.MkdirAll(filepath.Dir(dstHEAD), 0o755); err != nil {
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		return errors.New("transport: source HEAD is not a regular file")
+	}
+	if info.Size() > 4096 {
+		return errors.New("transport: source HEAD exceeds the 4 KiB safety limit")
+	}
+	file, err := os.Open(headPath)
+	if err != nil {
 		return err
 	}
-	return os.WriteFile(dstHEAD, b, 0o644)
+	defer file.Close()
+	openedInfo, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) {
+		return errors.New("transport: source HEAD changed while opening")
+	}
+	data, err := io.ReadAll(io.LimitReader(file, 4097))
+	if err != nil {
+		return err
+	}
+	if len(data) > 4096 {
+		return errors.New("transport: source HEAD exceeds the 4 KiB safety limit")
+	}
+	head := strings.TrimSpace(string(data))
+	if head == "" {
+		return errors.New("transport: source HEAD is empty")
+	}
+
+	dstHEAD := filepath.Join(dst.GitDir, "HEAD")
+	if dstInfo, err := os.Lstat(dstHEAD); err == nil {
+		if !dstInfo.Mode().IsRegular() || dstInfo.Mode()&os.ModeSymlink != 0 {
+			return errors.New("transport: destination HEAD is not a regular file")
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return dst.SetHead(head)
 }
 
 // checkoutHEAD checks out HEAD in dst so the working tree matches.
