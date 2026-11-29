@@ -112,11 +112,15 @@ the decoded-pack cache retains at most one pack and skips retaining packs above
 its configured decoded-size budget.
 
 Pack lookup is not yet random-access: the current reader decodes a complete pack
-to resolve its objects and deltas. Large packs therefore still require
-substantial temporary memory and I/O. Garbage collection can inspect reachability
-and prune unreachable loose objects, but it does not repack, expire, or delete
-objects from immutable packfiles. Pack maintenance and bounded-memory random
-access remain outstanding compatibility and scalability work.
+to resolve its objects and deltas. Delta dependencies are resolved through a
+work queue rather than repeated full-pack scans. The reader enforces per-object
+and aggregate decoded-data limits; the pack store also bounds on-disk pack and
+index reads and rejects symlinked pack paths. Large packs therefore still
+require substantial temporary memory and I/O despite these input limits.
+Garbage collection can inspect reachability and prune unreachable loose objects,
+but it does not repack, expire, or delete objects from immutable packfiles.
+Pack maintenance and bounded-memory random access remain outstanding
+compatibility and scalability work.
 
 ## Index
 
