@@ -89,3 +89,12 @@ test("release checksum regeneration removes a previous attestation bundle", () =
   assert.match(releaseWorkflow, /rm -f checksums\.txt attestation\.sigstore\.json/);
 });
 
+
+test("release provenance verification requires patched GitHub CLI", () => {
+  const releaseWorkflow = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8");
+  const gate = releaseWorkflow.indexOf("Verify patched GitHub CLI for provenance");
+  const verify = releaseWorkflow.indexOf("gh attestation verify");
+  assert.ok(gate >= 0 && verify > gate, "the patched CLI gate must run before attestation verification");
+  assert.match(releaseWorkflow, /2\.102\.0/);
+  assert.doesNotMatch(releaseWorkflow, /apt-get install --yes gh/);
+});
