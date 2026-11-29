@@ -250,3 +250,26 @@ func TestReadPackResolvesOFSDeltaWhoseBaseIsAnUnresolvedRefDelta(t *testing.T) {
 		t.Fatalf("resolved final object = %q, want %q", got.Data, secondData)
 	}
 }
+
+func TestPackWriterSkipsDeltaSearchForLargeObjects(t *testing.T) {
+	base := bytes.Repeat([]byte("a"), maxPackDeltaSearchObjectSize+1)
+	target := append([]byte(nil), base...)
+	target[len(target)-1] = 'b'
+	objects := []*object.Object{
+		{Type: object.BlobType, Data: base},
+		{Type: object.BlobType, Data: target},
+	}
+	packBytes, _, err := NewPackWriter(objects...).WritePack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pack, err := ReadPack(packBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, packed := range pack.Objects {
+		if ObjectType(packBytes[packed.Offset]>>4) == ObjOFSDelta {
+			t.Fatal("PackWriter used delta search above the configured object-size limit")
+		}
+	}
+}
