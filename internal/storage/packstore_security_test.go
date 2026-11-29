@@ -1,0 +1,59 @@
+package storage
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"vstodo/internal/object"
+	"vstodo/internal/packfile"
+)
+
+func TestPackStoreRejectsSymlinkedPackDirectory(t *testing.T) {
+	root := t.TempDir()
+	target := t.TempDir()
+	packsDir := filepath.Join(root, "objects", "pack")
+	if err := os.MkdirAll(filepath.Dir(packsDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, packsDir); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	store := NewPackStore(NewLooseStore(filepath.Join(root, "objects")), packsDir)
+	obj := &object.Object{Type: object.BlobType, Data: []byte("symlinked pack directory")}
+	packBytes, _, err := packfile.NewPackWriter(obj).WritePack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.StorePack(packBytes); err == nil {
+		t.Fatal("StorePack accepted a symlinked pack directory")
+	}
+}
+
+func TestPackStoreRejectsIndexWithoutMatchingPack(t *testing.T) {
+	root := t.TempDir()
+	packsDir := filepath.Join(root, "objects", "pack")
+	store := NewPackStore(NewLooseStore(filepath.Join(root, "objects")), packsDir)
+	obj := &object.Object{Type: object.BlobType, Data: []byte("missing pack companion")}
+	packBytes, _, err := packfile.NewPackWriter(obj).WritePack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.StorePack(packBytes); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(packsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if filepath.Ext(entry.Name()) == ".pack" {
+			if err := os.Remove(filepath.Join(packsDir, entry.Name())); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if _, err := store.AllObjects(); err == nil {
+		t.Fatal("AllObjects accepted an index without its matching pack")
+	}
+}
