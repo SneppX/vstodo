@@ -204,7 +204,7 @@ function validateZipArchive(data, allowed) {
     const fileType = unixMode & 0o170000;
     if ((hostOS === 3 && fileType !== 0 && fileType !== 0o100000) ||
         (dosAttributes & 0x10) !== 0 || (dosAttributes & 0x400) !== 0) {
-      throw new Error(`ZIP archive contains a non-regular or reparse-point file: ${name}`);
+      throw new Error(`ZIP archive contains a non-regular file or reparse point: ${name}`);
     }
     expandedBytes += uncompressedSize;
     if (expandedBytes > MAX_ARCHIVE_BYTES) throw new Error("ZIP archive expands beyond the 256 MiB safety limit.");
