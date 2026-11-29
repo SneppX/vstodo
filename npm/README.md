@@ -11,7 +11,7 @@ npm install -g vstodo
 vstodo --help
 ```
 
-The package supports Linux, macOS, and Windows on x64 and ARM64 Node.js platforms. The installer selects the matching archive from the corresponding VSTodo GitHub Release. The release pipeline now builds native Windows EXE and MSI installers for x64 and ARM64; those assets will appear starting with the next release. Older releases may provide only the portable ARM64 ZIP.
+The package supports Linux, macOS, and Windows on x64 and ARM64 Node.js platforms. The installer selects the matching archive from the corresponding VSTodo GitHub Release. The current `v0.2.0` release includes native Windows EXE/MSI installers for x64 and portable ZIP archives for x64 and ARM64. The release pipeline now also builds native ARM64 Windows EXE/MSI installers for subsequent releases.
 
 ## Installation security
 
@@ -39,14 +39,14 @@ The package has no runtime npm dependencies. The install script uses Node.js bui
 
 ## Publishing
 
-Publishing is handled by `.github/workflows/npm-publish.yml`. It validates the release tag, package version, required platform archives, checksum manifest, npm tests, and package contents before publishing. It does not run the package's postinstall script while publishing. The workflow runs for pushes to `main`, published GitHub Releases, and manual dispatch; it skips an already-published version and defers publication when its matching GitHub Release is not ready.
+Publishing is handled by `.github/workflows/npm-publish.yml`. It validates the release tag, package version, required platform archives, complete checksum manifest, npm tests, and package contents before publishing. It does not run the package's postinstall script while publishing. The `Release` workflow dispatches the npm publisher only after every platform installer and the complete checksum manifest have been uploaded. The npm workflow can also be started manually with a release tag. It skips an already-published version and safely defers when publisher authentication is missing.
 
 **Preferred authentication: npm trusted publishing (OIDC)**
 
-After the initial package exists on npm, open its settings and add a GitHub Actions trusted publisher with organization `SneppX`, repository `vstodo`, and workflow filename `npm-publish.yml`. Allow direct `npm publish`. Then set the GitHub repository variable `NPM_TRUSTED_PUBLISHING` to `true`. The workflow uses Node.js 22 and npm 11.5.1 or later and publishes with provenance from this public GitHub repository.
+npm requires the package to exist before trusted publishing can be configured. After the first version is published, open the package settings and add two GitHub Actions trusted publishers: organization `SneppX`, repository `vstodo`, workflow filename `release.yml`; and organization `SneppX`, repository `vstodo`, workflow filename `npm-publish.yml`. Allow direct `npm publish` for both. Both workflows grant `id-token: write`. Then set the GitHub repository variable `NPM_TRUSTED_PUBLISHING` to `true`. The publisher uses Node.js 24 and npm 11.5.1 or later. npm generates provenance automatically for trusted publishing from this public GitHub repository.
 
 **Initial publication / fallback**
 
-For the initial publication, add an npm granular access token with package publish permission (and bypass-2FA enabled if your npm account requires it) as the GitHub repository secret `NPM_TOKEN`. After the package is created, configure OIDC trusted publishing, set `NPM_TRUSTED_PUBLISHING=true`, and remove the long-lived token. If neither authentication method is configured, the workflow validates the package and release but safely defers publication instead of failing.
+For the initial publication, create a short-lived npm granular access token restricted to package `vstodo`, with read/write publish permission and bypass-2FA enabled only if your npm account requires it. Add it as the GitHub repository secret `NPM_TOKEN`. After the first successful publication, configure both OIDC trusted publishers, set `NPM_TRUSTED_PUBLISHING=true`, and revoke the bootstrap token. Direct publishing with bypass-2FA tokens is scheduled for deprecation in January 2027, so use the token only to bootstrap the package and switch to OIDC promptly. If neither authentication method is configured, the workflow validates the package and release but safely defers publication.
 
 The workflow checks for publication after a push to `main` or a published GitHub Release, and it can also be started manually with a release tag. It skips versions already present on npm and waits for the matching GitHub Release assets before publishing.
