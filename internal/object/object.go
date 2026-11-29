@@ -23,6 +23,9 @@ const (
 	TagType    Type = "tag"
 )
 
+// MaxObjectSize bounds decoded object payloads in loose storage and packfiles.
+const MaxObjectSize = 256 << 20
+
 // validTypes is the set of object types vstodo supports.
 var validTypes = map[Type]bool{
 	BlobType:   true,
@@ -98,6 +101,9 @@ func Unmarshal(raw []byte) (Type, []byte, error) {
 
 // Compress returns the zlib-compressed on-disk form of an object.
 func Compress(typ Type, data []byte) ([]byte, error) {
+	if len(data) > MaxObjectSize {
+		return nil, fmt.Errorf("object: payload exceeds %d-byte safety limit", MaxObjectSize)
+	}
 	raw := Marshal(typ, data)
 	var buf bytes.Buffer
 	w := zlib.NewWriter(&buf)
@@ -112,12 +118,26 @@ func Compress(typ Type, data []byte) ([]byte, error) {
 
 // Decompress reverses Compress.
 func Decompress(blob []byte) ([]byte, error) {
+	return decompressWithLimit(blob, MaxObjectSize)
+}
+
+func decompressWithLimit(blob []byte, maxSize int64) ([]byte, error) {
+	if maxSize < 0 {
+		return nil, fmt.Errorf("object: invalid decompression limit %d", maxSize)
+	}
 	r, err := zlib.NewReader(bytes.NewReader(blob))
 	if err != nil {
 		return nil, err
 	}
 	defer r.Close()
-	return io.ReadAll(r)
+	raw, err := io.ReadAll(io.LimitReader(r, maxSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(raw)) > maxSize {
+		return nil, fmt.Errorf("object: decompressed payload exceeds %d-byte safety limit", maxSize)
+	}
+	return raw, nil
 }
 
 // HashBlob computes the SHA-1 address of file content (git byte-identical).
