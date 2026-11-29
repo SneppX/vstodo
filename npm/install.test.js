@@ -34,7 +34,7 @@ function makeZip(entries) {
     dir.writeUInt16LE(name.length, 28);
     dir.writeUInt32LE(body.length, 20);
     dir.writeUInt32LE(body.length, 24);
-    dir.writeUInt32LE(((entry.mode || 0o100755) * 0x10000) >>> 0, 38);
+    dir.writeUInt32LE((((entry.mode || 0o100755) * 0x10000) | (entry.dosAttributes || 0)) >>> 0, 38);
     dir.writeUInt32LE(offset, 42);
     central.push(dir, name);
     offset += header.length + name.length + body.length;
@@ -102,8 +102,9 @@ test("accepts a regular ZIP archive with the expected executable", () => {
   assert.deepEqual(validateZipArchive(makeZip(entries), allowed), entries.map((entry) => entry.name));
 });
 
-test("rejects ZIP symlinks and duplicate entries", () => {
+test("rejects ZIP symlinks, Windows reparse points, and duplicate entries", () => {
   assert.throws(() => validateZipArchive(makeZip([{ name: binaryName, mode: 0o120777 }]), allowed), /non-regular file/);
+  assert.throws(() => validateZipArchive(makeZip([{ name: binaryName, dosAttributes: 0x400 }]), allowed), /reparse point/);
   assert.throws(() => validateZipArchive(makeZip([{ name: binaryName }, { name: binaryName }]), allowed), /duplicate/);
   assert.throws(() => validateZipArchive(makeZip([{ name: "../" + binaryName }]), allowed), /Unsafe/);
 });
