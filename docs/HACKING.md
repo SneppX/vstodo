@@ -95,9 +95,11 @@ The Go implementation is the canonical production implementation. The C migratio
 
 ## Release workflows
 
-The release workflow builds binaries and native packages for an existing version tag. A separate workflow can create a version tag from a CI-verified release/vX.Y.Z branch that is already contained in main. The npm publishing workflow is manually dispatched and requires the NPM_TOKEN repository secret.
+The release workflow builds binaries and native packages for an existing version tag. A separate workflow can create a version tag from a CI-verified release/vX.Y.Z branch that is already contained in main.
 
-Do not create a release tag, publish to npm, or upload release assets as part of ordinary development work.
+The npm publishing workflow validates the matching GitHub Release, platform archives, checksums, installer tests, and package contents. It runs on pushes to main, published GitHub Releases, and manual dispatch. It prefers npm trusted publishing through GitHub Actions OIDC and supports the repository secret NPM_TOKEN as an initial-publication or fallback credential. The package owner must configure the npm trusted publisher or provide the secret before publication can succeed.
+
+Release creation and npm publication are privileged distribution operations. Do not create a release tag, publish to npm, or upload release assets without explicit release authorization.
 
 ## Contributing
 
