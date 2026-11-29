@@ -87,9 +87,9 @@ const (
 )
 
 const (
-	maxPackObjects         = 1_000_000
-	maxPackObjectSize      = object.MaxObjectSize
-	maxPackDecodedSize     = 1 << 30
+	maxPackObjects               = 1_000_000
+	maxPackObjectSize            = object.MaxObjectSize
+	maxPackDecodedSize           = 1 << 30
 	maxPackDeltaCandidates       = 16
 	maxPackDeltaSearchObjectSize = 8 << 20
 )
