@@ -87,9 +87,10 @@ const (
 )
 
 const (
-	maxPackObjects     = 1_000_000
-	maxPackObjectSize  = object.MaxObjectSize
-	maxPackDecodedSize = 1 << 30
+	maxPackObjects        = 1_000_000
+	maxPackObjectSize     = object.MaxObjectSize
+	maxPackDecodedSize    = 1 << 30
+	maxPackDeltaCandidates = 64
 )
 
 func (t ObjectType) String() string {
@@ -156,6 +157,7 @@ func (w *PackWriter) WritePack() ([]byte, sha1.Digest, error) {
 		return nil, sha1.Zero, fmt.Errorf("packfile: object count exceeds safety limit")
 	}
 	sorted := make([]*object.Object, len(w.objs))
+	var totalObjectBytes uint64
 	for i, obj := range w.objs {
 		if obj == nil {
 			return nil, sha1.Zero, errors.New("packfile: nil object")
@@ -163,6 +165,11 @@ func (w *PackWriter) WritePack() ([]byte, sha1.Digest, error) {
 		if len(obj.Data) > maxPackObjectSize {
 			return nil, sha1.Zero, fmt.Errorf("packfile: object exceeds %d-byte safety limit", maxPackObjectSize)
 		}
+		objectBytes := uint64(len(obj.Data))
+		if objectBytes > maxPackDecodedSize-totalObjectBytes {
+			return nil, sha1.Zero, errors.New("packfile: total object data exceeds safety limit")
+		}
+		totalObjectBytes += objectBytes
 		if obj.Type != object.CommitType && obj.Type != object.TreeType && obj.Type != object.BlobType && obj.Type != object.TagType {
 			return nil, sha1.Zero, fmt.Errorf("packfile: unsupported object type %q", obj.Type)
 		}
@@ -229,7 +236,9 @@ func (w *PackWriter) encodeObject(obj *object.Object, placed []packedPlaced, cur
 	// Try OFS_DELTA against already-placed objects of the same type.
 	var baseOff uint64
 	var deltaData []byte
-	for i := len(placed) - 1; i >= 0; i-- {
+	checkedCandidates := 0
+	for i := len(placed) - 1; i >= 0 && checkedCandidates < maxPackDeltaCandidates; i-- {
+		checkedCandidates++
 		p := placed[i]
 		if p.obj.Type != obj.Type {
 			continue
