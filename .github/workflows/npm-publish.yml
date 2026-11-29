@@ -1,6 +1,10 @@
 name: Publish npm package
 
 on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -18,6 +22,7 @@ jobs:
     name: Verify and publish npm package
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     env:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
@@ -38,6 +43,7 @@ jobs:
         shell: bash
         env:
           INPUT_TAG: ${{ inputs.tag }}
+          EVENT_RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
           if [[ -n "$INPUT_TAG" ]]; then
@@ -48,6 +54,10 @@ jobs:
             VERSION="${INPUT_TAG#v}"
             (cd npm && npm version "$VERSION" --no-git-tag-version --ignore-scripts)
             RELEASE_TAG="$INPUT_TAG"
+          elif [[ -n "$EVENT_RELEASE_TAG" ]]; then
+            RELEASE_TAG="$EVENT_RELEASE_TAG"
+            VERSION="${RELEASE_TAG#v}"
+            (cd npm && npm version "$VERSION" --no-git-tag-version --ignore-scripts)
           else
             VERSION="$(node -p "require('./npm/package.json').version")"
             RELEASE_TAG="v$VERSION"
@@ -66,12 +76,17 @@ jobs:
           npm pack --dry-run --ignore-scripts
 
       - name: Verify matching GitHub release assets
+        id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets > release.json
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets > release.json; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Release $RELEASE_TAG is not published yet; npm publication is deferred."
+            exit 0
+          fi
           node -e '
             const fs = require("node:fs");
             const release = JSON.parse(fs.readFileSync("release.json", "utf8"));
@@ -92,13 +107,33 @@ jobs:
             }
           '
 
+      - name: Check whether this version is already published
+        id: registry
+        if: ${{ steps.release.outputs.skip != 'true' }}
+        working-directory: npm
+        env:
+          VERSION: ${{ env.VERSION }}
+        run: |
+          node --input-type=module -e '
+            const response = await fetch("https://registry.npmjs.org/vstodo/" + process.env.VERSION);
+            if (response.status === 200) {
+              console.log("vstodo@" + process.env.VERSION + " is already published; skipping duplicate publication.");
+              process.stdout.write("skip=true\\n");
+              process.env.GITHUB_OUTPUT && await import("node:fs").then(({appendFileSync}) => appendFileSync(process.env.GITHUB_OUTPUT, "skip=true\\n"));
+            } else if (response.status === 404) {
+              process.env.GITHUB_OUTPUT && await import("node:fs").then(({appendFileSync}) => appendFileSync(process.env.GITHUB_OUTPUT, "skip=false\\n"));
+            } else {
+              throw new Error("npm registry returned HTTP " + response.status);
+            }
+          '
+
       - name: Publish with npm trusted publishing (OIDC)
-        if: ${{ env.NPM_TOKEN == '' }}
+        if: ${{ steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && env.NPM_TOKEN == '' }}
         working-directory: npm
         run: npm publish --ignore-scripts --provenance --access public
 
       - name: Publish with scoped npm token (fallback)
-        if: ${{ env.NPM_TOKEN != '' }}
+        if: ${{ steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && env.NPM_TOKEN != '' }}
         working-directory: npm
         run: npm publish --ignore-scripts --access public
         env:
