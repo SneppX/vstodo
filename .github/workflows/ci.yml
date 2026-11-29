@@ -139,7 +139,12 @@ jobs:
           set -euo pipefail
           npm pack --ignore-scripts
           npm install --global ./vstodo-0.2.0.tgz --foreground-scripts
-          vstodo --help
+          smoke_dir="$(mktemp -d)"
+          (
+            cd "$smoke_dir"
+            vstodo init
+            vstodo status
+          )
 
   release-config:
     name: Validate release configuration and Linux packages
