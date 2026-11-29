@@ -216,7 +216,9 @@ func TestWindowsCleanupCommandDoesNotInterpolatePaths(t *testing.T) {
 	}
 	marker := "FromBase64String('"
 	parts := strings.SplitN(args[3], marker, 2)
-	if len(parts) != 2 { t.Fatalf("cleanup payload missing: %s", args[3]) }
+	if len(parts) != 2 {
+		t.Fatalf("cleanup payload missing: %s", args[3])
+	}
 	encoded := strings.SplitN(parts[1], "')", 2)[0]
 	decoded, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil || string(decoded) != paths.Installer+"\x00"+paths.BinDir+"\x00"+paths.Root {
