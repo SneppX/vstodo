@@ -749,60 +749,70 @@ func ReadPack(data []byte) (*Pack, error) {
 		return nil, errors.New("packfile: trailing data after declared objects")
 	}
 
-	// Resolve iteratively: plain objects first, then deltas whose bases resolve.
+	// Resolve deltas with a dependency queue. Repeatedly scanning every
+	// unresolved object is quadratic for packs whose delta bases appear late.
 	byOffset := make(map[uint64]int, n)
 	for i := range rawObjs {
 		byOffset[rawObjs[i].off] = i
 	}
-	byID := make(map[sha1.Digest]int, n)
+	waitingByOffset := make(map[int][]int)
+	waitingByID := make(map[sha1.Digest][]int)
 	resolved := make([]*PackedObject, n)
-	changed := true
-	var resolvedDeltaBytes uint64
-	for changed {
-		changed = false
-		for i := range rawObjs {
-			if resolved[i] != nil {
-				continue
+	queue := make([]int, 0, n)
+	for i := range rawObjs {
+		ro := &rawObjs[i]
+		switch ro.typ {
+		case ObjOFSDelta:
+			baseIndex, ok := byOffset[ro.baseOff]
+			if !ok || baseIndex >= i {
+				return nil, fmt.Errorf("packfile: object %d references an invalid OFS_DELTA base", i)
 			}
-			ro := &rawObjs[i]
-			if ro.typ == ObjOFSDelta || ro.typ == ObjREFDelta {
-				var base *PackedObject
-				if ro.typ == ObjOFSDelta {
-					j, ok := byOffset[ro.baseOff]
-					if !ok || resolved[j] == nil {
-						continue
-					}
-					base = resolved[j]
-				} else {
-					j, ok := byID[ro.baseID]
-					if !ok || resolved[j] == nil {
-						continue
-					}
-					base = resolved[j]
-				}
-				resolvedData, err := applyDelta(base.Data, ro.delta)
-				if err != nil {
-					return nil, fmt.Errorf("packfile: apply delta %d: %w", i, err)
-				}
-				resolvedDeltaBytes += uint64(len(resolvedData))
-				if resolvedDeltaBytes > maxPackDecodedSize {
-					return nil, errors.New("packfile: total resolved delta data exceeds safety limit")
-				}
-				po := &PackedObject{Type: base.Type, Data: resolvedData, Offset: ro.off, Length: ro.end - ro.off}
-				po.ID = object.ComputeID(po.Type, po.Data)
-				po.CRC32 = crc32.ChecksumIEEE(data[int(ro.off):int(ro.end)])
-				resolved[i] = po
-				byID[po.ID] = i
-				changed = true
-			} else {
-				po := &PackedObject{Type: ro.vt, Data: ro.data, Offset: ro.off, Length: ro.end - ro.off}
-				po.ID = object.ComputeID(po.Type, po.Data)
-				po.CRC32 = crc32.ChecksumIEEE(data[int(ro.off):int(ro.end)])
-				resolved[i] = po
-				byID[po.ID] = i
-				changed = true
+			waitingByOffset[baseIndex] = append(waitingByOffset[baseIndex], i)
+		case ObjREFDelta:
+			waitingByID[ro.baseID] = append(waitingByID[ro.baseID], i)
+		default:
+			po := &PackedObject{Type: ro.vt, Data: ro.data, Offset: ro.off, Length: ro.end - ro.off}
+			po.ID = object.ComputeID(po.Type, po.Data)
+			po.CRC32 = crc32.ChecksumIEEE(data[int(ro.off):int(ro.end)])
+			resolved[i] = po
+			queue = append(queue, i)
+		}
+	}
+
+	var resolvedDeltaBytes uint64
+	resolveDelta := func(index int, base *PackedObject) error {
+		ro := &rawObjs[index]
+		resolvedData, err := applyDelta(base.Data, ro.delta)
+		if err != nil {
+			return fmt.Errorf("packfile: apply delta %d: %w", index, err)
+		}
+		resolvedDeltaBytes += uint64(len(resolvedData))
+		if resolvedDeltaBytes > maxPackDecodedSize {
+			return errors.New("packfile: total resolved delta data exceeds safety limit")
+		}
+		po := &PackedObject{Type: base.Type, Data: resolvedData, Offset: ro.off, Length: ro.end - ro.off}
+		po.ID = object.ComputeID(po.Type, po.Data)
+		po.CRC32 = crc32.ChecksumIEEE(data[int(ro.off):int(ro.end)])
+		resolved[index] = po
+		queue = append(queue, index)
+		return nil
+	}
+
+	for head := 0; head < len(queue); head++ {
+		baseIndex := queue[head]
+		base := resolved[baseIndex]
+		for _, child := range waitingByOffset[baseIndex] {
+			if err := resolveDelta(child, base); err != nil {
+				return nil, err
 			}
 		}
+		delete(waitingByOffset, baseIndex)
+		for _, child := range waitingByID[base.ID] {
+			if err := resolveDelta(child, base); err != nil {
+				return nil, err
+			}
+		}
+		delete(waitingByID, base.ID)
 	}
 	for i := range resolved {
 		if resolved[i] == nil {
