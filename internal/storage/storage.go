@@ -15,9 +15,9 @@ import (
 	"vstodo/internal/sha1"
 )
 
-// LooseStore persists objects as immutable loose files.
 const maxCompressedObjectSize int64 = int64(object.MaxObjectSize) + (1 << 20)
 
+// LooseStore persists objects as immutable loose files.
 type LooseStore struct {
 	ObjectsDir string
 }
