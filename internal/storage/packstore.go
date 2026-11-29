@@ -149,6 +149,12 @@ func (s *PackStore) StorePack(data []byte) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("storage: build pack index: %w", err)
 	}
+	if err := os.MkdirAll(s.ObjectsDir, 0o755); err != nil {
+		return 0, fmt.Errorf("storage: create object directory: %w", err)
+	}
+	if err := ensureRealDirectory(s.ObjectsDir); err != nil {
+		return 0, fmt.Errorf("storage: unsafe object directory: %w", err)
+	}
 	if err := os.MkdirAll(s.PacksDir, 0o755); err != nil {
 		return 0, fmt.Errorf("storage: create pack directory: %w", err)
 	}
