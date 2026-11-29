@@ -17,9 +17,9 @@ import (
 )
 
 const (
-	maxCachedPackBytes uint64 = 64 << 20
-	maxPackFileBytes int64 = 1 << 30
-	maxPackIndexBytes int64 = 64 << 20
+	maxCachedPackBytes  uint64 = 64 << 20
+	maxPackFileBytes    int64  = 1 << 30
+	maxPackIndexBytes   int64  = 64 << 20
 )
 
 // PackStore keeps newly written objects loose and stores received packs
