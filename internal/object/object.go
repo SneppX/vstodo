@@ -118,7 +118,18 @@ func Compress(typ Type, data []byte) ([]byte, error) {
 
 // Decompress reverses Compress.
 func Decompress(blob []byte) ([]byte, error) {
-	return decompressWithLimit(blob, MaxObjectSize+64)
+	raw, err := decompressWithLimit(blob, MaxObjectSize+64)
+	if err != nil {
+		return nil, err
+	}
+	_, data, err := Unmarshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxObjectSize {
+		return nil, fmt.Errorf("object: payload exceeds %d-byte safety limit", MaxObjectSize)
+	}
+	return raw, nil
 }
 
 func decompressWithLimit(blob []byte, maxSize int64) ([]byte, error) {
