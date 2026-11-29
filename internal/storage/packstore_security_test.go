@@ -93,3 +93,24 @@ func TestPackStoreRejectsIndexOffsetsThatDoNotMatchPack(t *testing.T) {
 		t.Fatal("PackStore accepted an index offset that does not match the pack")
 	}
 }
+
+func TestPackStoreRejectsSymlinkedObjectDirectory(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	objectsDir := filepath.Join(root, "objects")
+	if err := os.Symlink(outside, objectsDir); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	store := NewPackStore(NewLooseStore(objectsDir), filepath.Join(objectsDir, "pack"))
+	obj := &object.Object{Type: object.BlobType, Data: []byte("symlinked object directory")}
+	packBytes, _, err := packfile.NewPackWriter(obj).WritePack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.StorePack(packBytes); err == nil {
+		t.Fatal("StorePack accepted a symlinked object directory")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "pack")); !os.IsNotExist(err) {
+		t.Fatalf("pack directory was created through symlink: %v", err)
+	}
+}
