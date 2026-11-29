@@ -107,3 +107,10 @@ test("rejects ZIP symlinks and duplicate entries", () => {
   assert.throws(() => validateZipArchive(makeZip([{ name: binaryName }, { name: binaryName }]), allowed), /duplicate/);
   assert.throws(() => validateZipArchive(makeZip([{ name: "../" + binaryName }]), allowed), /Unsafe/);
 });
+
+test("rejects ZIP archives that declare excessive expanded size", () => {
+  const archive = makeZip([{ name: binaryName, body: "small" }]);
+  const central = archive.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  archive.writeUInt32LE(256 * 1024 * 1024 + 1, central + 24);
+  assert.throws(() => validateZipArchive(archive, allowed), /expands beyond/);
+});
