@@ -281,6 +281,17 @@ func (s *PackStore) loadPackIndex(path string) (*packfile.PackIndex, error) {
 	if err != nil {
 		return nil, fmt.Errorf("storage: invalid pack index %s: %w", path, err)
 	}
+	packPath := strings.TrimSuffix(path, ".idx") + ".pack"
+	packInfo, err := os.Lstat(packPath)
+	if err != nil {
+		return nil, fmt.Errorf("storage: pack index %s has no matching pack: %w", path, err)
+	}
+	if !packInfo.Mode().IsRegular() || packInfo.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("storage: matching pack for %s is not a regular file", path)
+	}
+	if packInfo.Size() > maxPackFileBytes {
+		return nil, fmt.Errorf("storage: matching pack for %s exceeds %d-byte safety limit", path, maxPackFileBytes)
+	}
 
 	s.mu.Lock()
 	if existing := s.indexCache[path]; existing != nil {
