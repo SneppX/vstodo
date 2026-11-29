@@ -5,6 +5,7 @@ package storage
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,6 +16,8 @@ import (
 )
 
 // LooseStore persists objects as immutable loose files.
+const maxCompressedObjectSize int64 = int64(object.MaxObjectSize) + (1 << 20)
+
 type LooseStore struct {
 	ObjectsDir string
 }
@@ -44,9 +47,22 @@ func (s *LooseStore) Store(obj *object.Object) (sha1.Digest, error) {
 
 // storeCompressed atomically publishes validated compressed object bytes.
 func (s *LooseStore) storeCompressed(id sha1.Digest, compressed []byte, typ object.Type, data []byte) error {
+	if int64(len(compressed)) > maxCompressedObjectSize {
+		return fmt.Errorf("storage: compressed object exceeds %d-byte safety limit", maxCompressedObjectSize)
+	}
 	path := s.objectPath(id)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("storage: create object directory: %w", err)
+	if err := os.MkdirAll(s.ObjectsDir, 0o755); err != nil {
+		return fmt.Errorf("storage: create object store: %w", err)
+	}
+	if err := ensureRealDirectory(s.ObjectsDir); err != nil {
+		return fmt.Errorf("storage: unsafe object store directory: %w", err)
+	}
+	prefixDir := filepath.Dir(path)
+	if err := os.Mkdir(prefixDir, 0o755); err != nil && !os.IsExist(err) {
+		return fmt.Errorf("storage: create object prefix directory: %w", err)
+	}
+	if err := ensureRealDirectory(prefixDir); err != nil {
+		return fmt.Errorf("storage: unsafe object prefix directory: %w", err)
 	}
 
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".vstodo-object-*")
@@ -90,7 +106,14 @@ func (s *LooseStore) storeCompressed(id sha1.Digest, compressed []byte, typ obje
 
 // Load reads, decompresses, and verifies the object for id.
 func (s *LooseStore) Load(id sha1.Digest) (*object.Object, error) {
-	compressed, err := os.ReadFile(s.objectPath(id))
+	path := s.objectPath(id)
+	if err := ensureRealDirectory(s.ObjectsDir); err != nil {
+		return nil, err
+	}
+	if err := ensureRealDirectory(filepath.Dir(path)); err != nil {
+		return nil, err
+	}
+	compressed, err := readRegularFile(path, maxCompressedObjectSize)
 	if err != nil {
 		return nil, err
 	}
@@ -111,12 +134,31 @@ func (s *LooseStore) Load(id sha1.Digest) (*object.Object, error) {
 
 // Has reports whether id exists.
 func (s *LooseStore) Has(id sha1.Digest) (bool, error) {
-	_, err := os.Stat(s.objectPath(id))
+	path := s.objectPath(id)
+	if err := ensureRealDirectory(s.ObjectsDir); err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if err := ensureRealDirectory(filepath.Dir(path)); err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	info, err := os.Lstat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return false, nil
 		}
 		return false, err
+	}
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		return false, fmt.Errorf("storage: object path is not a regular file")
+	}
+	if info.Size() > maxCompressedObjectSize {
+		return false, fmt.Errorf("storage: compressed object exceeds %d-byte safety limit", maxCompressedObjectSize)
 	}
 	return true, nil
 }
@@ -130,6 +172,9 @@ func (s *LooseStore) objectPath(id sha1.Digest) string {
 // Objects enumerates validly named regular loose-object files in stable order.
 // Filesystem traversal errors are returned rather than silently discarded.
 func (s *LooseStore) Objects() ([]sha1.Digest, error) {
+	if err := ensureRealDirectory(s.ObjectsDir); err != nil {
+		return nil, fmt.Errorf("storage: unsafe object store directory: %w", err)
+	}
 	var out []sha1.Digest
 	err := filepath.WalkDir(s.ObjectsDir, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -171,12 +216,22 @@ func (s *LooseStore) ReadObject(id sha1.Digest) ([]byte, error) {
 
 // ReadRaw returns the compressed on-disk bytes for id.
 func (s *LooseStore) ReadRaw(id sha1.Digest) ([]byte, error) {
-	return os.ReadFile(s.objectPath(id))
+	path := s.objectPath(id)
+	if err := ensureRealDirectory(s.ObjectsDir); err != nil {
+		return nil, err
+	}
+	if err := ensureRealDirectory(filepath.Dir(path)); err != nil {
+		return nil, err
+	}
+	return readRegularFile(path, maxCompressedObjectSize)
 }
 
 // StoreRaw validates compressed bytes against id before atomically storing them.
 // Existing immutable objects are never overwritten.
 func (s *LooseStore) StoreRaw(id sha1.Digest, compressed []byte) error {
+	if int64(len(compressed)) > maxCompressedObjectSize {
+		return fmt.Errorf("storage: compressed object exceeds %d-byte safety limit", maxCompressedObjectSize)
+	}
 	raw, err := object.Decompress(compressed)
 	if err != nil {
 		return fmt.Errorf("storage: invalid compressed object: %w", err)
@@ -194,4 +249,51 @@ func (s *LooseStore) StoreRaw(id sha1.Digest, compressed []byte) error {
 // WriteRaw stores raw payload as type and returns digest.
 func (s *LooseStore) WriteRaw(typ object.Type, data []byte) (sha1.Digest, error) {
 	return s.Store(&object.Object{Type: typ, Data: data})
+}
+
+func ensureRealDirectory(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("%s is not a real directory", path)
+	}
+	return nil
+}
+
+func readRegularFile(path string, maxBytes int64) ([]byte, error) {
+	if maxBytes < 0 {
+		return nil, fmt.Errorf("storage: invalid file size limit %d", maxBytes)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("storage: refusing non-regular file %s", path)
+	}
+	if info.Size() > maxBytes {
+		return nil, fmt.Errorf("storage: file %s exceeds %d-byte safety limit", path, maxBytes)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	openedInfo, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) {
+		return nil, fmt.Errorf("storage: file %s changed while opening", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("storage: file %s exceeds %d-byte safety limit", path, maxBytes)
+	}
+	return data, nil
 }
