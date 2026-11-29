@@ -242,9 +242,10 @@ function validateTarArchive(archive, allowed) {
     seen.add(name);
     if (!details[i].startsWith("-")) throw new Error(`Tar archive contains a link or non-regular file: ${name}`);
     if (!details[i].endsWith(name)) throw new Error(`Tar archive listing could not be safely parsed: ${name}`);
-    const sizeMatch = /^\\S+\\s+\\S+\\s+(\\d+)\\s+/.exec(details[i]);
-    if (!sizeMatch) throw new Error(`Tar archive entry size could not be validated: ${name}`);
-    expandedBytes += Number(sizeMatch[1]);
+    const fields = details[i].trim().split(/\\s+/);
+    const sizeField = fields[1] && fields[1].includes("/") ? fields[2] : fields[3];
+    if (!/^\\d+$/.test(sizeField || "")) throw new Error(`Tar archive entry size could not be validated: ${name}`);
+    expandedBytes += Number(sizeField);
     if (!Number.isSafeInteger(expandedBytes) || expandedBytes > MAX_ARCHIVE_BYTES) {
       throw new Error("Tar archive expands beyond the 256 MiB safety limit.");
     }
