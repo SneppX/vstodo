@@ -52,15 +52,25 @@ jobs:
               exit 1
             fi
             VERSION="${INPUT_TAG#v}"
-            (cd npm && npm version "$VERSION" --no-git-tag-version --ignore-scripts)
+            CURRENT_VERSION="$(node -p "require('./npm/package.json').version")"
+            if [[ "$CURRENT_VERSION" != "$VERSION" ]]; then
+              (cd npm && npm version "$VERSION" --no-git-tag-version --ignore-scripts)
+            fi
             RELEASE_TAG="$INPUT_TAG"
           elif [[ -n "$EVENT_RELEASE_TAG" ]]; then
             RELEASE_TAG="$EVENT_RELEASE_TAG"
             VERSION="${RELEASE_TAG#v}"
-            (cd npm && npm version "$VERSION" --no-git-tag-version --ignore-scripts)
+            CURRENT_VERSION="$(node -p "require('./npm/package.json').version")"
+            if [[ "$CURRENT_VERSION" != "$VERSION" ]]; then
+              (cd npm && npm version "$VERSION" --no-git-tag-version --ignore-scripts)
+            fi
           else
             VERSION="$(node -p "require('./npm/package.json').version")"
             RELEASE_TAG="v$VERSION"
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG"
+            exit 1
           fi
           if [[ "$VERSION" == "0.0.0" ]]; then
             echo "Refusing to publish the development version 0.0.0."
@@ -82,10 +92,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets > release.json; then
+          status="$(curl --silent --show-error --output release.json --write-out '%{http_code}' \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")"
+          if [[ "$status" == "404" ]]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "Release $RELEASE_TAG is not published yet; npm publication is deferred."
             exit 0
+          fi
+          if [[ "$status" != "200" ]]; then
+            echo "GitHub release lookup failed with HTTP $status."
+            cat release.json
+            exit 1
           fi
           node -e '
             const fs = require("node:fs");
@@ -102,7 +121,7 @@ jobs:
             ];
             const names = new Set(release.assets.map(asset => asset.name));
             const missing = expected.filter(name => !names.has(name));
-            if (release.tagName !== process.env.RELEASE_TAG || missing.length) {
+            if (release.tag_name !== process.env.RELEASE_TAG || missing.length) {
               throw new Error("Release mismatch or missing assets: " + missing.join(", "));
             }
           '
