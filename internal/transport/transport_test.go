@@ -231,3 +231,25 @@ func TestLocalTransportCloneRejectsSymlinkedDestinationHEAD(t *testing.T) {
 		t.Fatalf("outside file changed to %q", got)
 	}
 }
+
+func TestWriteTreeRejectsExcessiveNesting(t *testing.T) {
+	a, err := app.Init(filepath.Join(t.TempDir(), "repo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	treeID, err := a.Store.WriteRaw(object.TreeType, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < maxWorktreeTreeDepth+1; i++ {
+		entry := append([]byte("40000 child\x00"), treeID.Bytes()...)
+		treeID, err = a.Store.WriteRaw(object.TreeType, entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	commitData := []byte("tree " + treeID.Hex() + "\n\nexcessive nesting\n")
+	if err := writeTreeToWorktree(a, commitData); err == nil {
+		t.Fatal("writeTreeToWorktree accepted excessive tree nesting")
+	}
+}
