@@ -88,7 +88,7 @@ const (
 
 const (
 	maxPackObjects     = 1_000_000
-	maxPackObjectSize  = 256 << 20
+	maxPackObjectSize  = object.MaxObjectSize
 	maxPackDecodedSize = 1 << 30
 )
 
