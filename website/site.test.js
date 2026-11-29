@@ -55,5 +55,7 @@ test("download page exposes supported desktop and Unix platform choices", () => 
     assert.ok(html.includes(`value="${platform}"`), `missing platform selector option: ${platform}`);
   }
   assert.ok(script.includes("vstodo_${version}_${platform}_${arch}.tar.gz"), "missing portable Unix archive mapping");
+  assert.ok(script.includes("vstodo-setup-${version}-windows-${arch}.exe"), "missing architecture-specific Windows EXE installer mapping");
+  assert.ok(script.includes("vstodo-${version}-windows-${arch}.msi"), "missing architecture-specific Windows MSI mapping");
   assert.ok(script.includes("function updateArchitectureOptions()"), "architecture selector must disable unsupported ARM64 targets");
 });

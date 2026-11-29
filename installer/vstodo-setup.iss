@@ -5,6 +5,10 @@
   #define AppVersion "0.2.0"
 #endif
 
+#ifndef AppArch
+  #define AppArch "amd64"
+#endif
+
 [Setup]
 AppId={{8E16A7E4-8B7D-4A2C-8E66-0F95EAC6E5A1}
 AppName=VSTodo
@@ -16,9 +20,14 @@ DefaultDirName={autopf}\VSTodo
 DefaultGroupName=VSTodo
 UninstallDisplayIcon={app}\vstodo.exe
 OutputDir=..\dist
-OutputBaseFilename=vstodo-setup-{#AppVersion}-windows-amd64
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64
+OutputBaseFilename=vstodo-setup-{#AppVersion}-windows-{#AppArch}
+#if AppArch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
+ArchitecturesAllowed=x64os
+ArchitecturesInstallIn64BitMode=x64os
+#endif
 PrivilegesRequired=admin
 WizardStyle=modern
 Compression=lzma2

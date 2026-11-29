@@ -20,7 +20,12 @@ vstodo-installer version
 
 ## Windows ARM64
 
-Use the `windows_arm64.zip` portable archive. Extract it and add the extracted directory to your user PATH. Native EXE and MSI installers are currently x64 only.
+Choose either native installer:
+
+- **EXE setup:** `vstodo-setup-<version>-windows-arm64.exe` — interactive setup.
+- **MSI:** `vstodo-<version>-windows-arm64.msi` — native ARM64 Windows Installer package.
+
+Both install native ARM64 binaries, add VSTodo to the system PATH, and provide an uninstall entry. The `windows_arm64.zip` portable archive is also available if you prefer a manual installation.
 
 ## Verify downloads
 
