@@ -182,3 +182,54 @@ func TestCheckoutTagDetachesHead(t *testing.T) {
 		t.Fatalf("branch=%q err=%v want detached", branch, err)
 	}
 }
+
+func TestCheckoutReplacesTrackedSymlinkWithoutWritingThroughIt(t *testing.T) {
+	a, root, _, _ := checkoutFixture(t)
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outside, []byte("original\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tracked := filepath.Join(root, "keep.txt")
+	if err := os.Remove(tracked); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, tracked); err != nil {
+		t.Skipf("symlink creation unavailable: %v", err)
+	}
+
+	if err := cmdCheckout(a, []string{"feature"}); err != nil {
+		t.Fatalf("checkout should safely replace the symlink: %v", err)
+	}
+	outsideData, err := os.ReadFile(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(outsideData) != "original\n" {
+		t.Fatalf("checkout modified symlink target outside repository: %q", outsideData)
+	}
+	info, err := os.Lstat(tracked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("checkout destination is not a regular file: %v", info.Mode())
+	}
+	data, err := os.ReadFile(tracked)
+	if err != nil || string(data) != "updated\n" {
+		t.Fatalf("checked-out file = %q, err=%v", data, err)
+	}
+}
+
+func TestWriteFileRejectsSymlinkedParent(t *testing.T) {
+	a, _, _, _ := checkoutFixture(t)
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(a.Repo.Root, "redirect")); err != nil {
+		t.Skipf("symlink creation unavailable: %v", err)
+	}
+	if err := writeFile(a, "redirect/owned.txt", []byte("must not escape")); err == nil {
+		t.Fatal("writeFile accepted a symlinked parent directory")
+	}
+	if _, err := os.Lstat(filepath.Join(outside, "owned.txt")); !os.IsNotExist(err) {
+		t.Fatalf("write escaped repository: stat error = %v", err)
+	}
+}

@@ -289,21 +289,92 @@ func worktreePath(a *app.App, rel string) (string, error) {
 	return full, nil
 }
 
-// writeFile ensures parent dirs exist and writes data inside the working tree.
-func writeFile(a *app.App, rel string, data []byte) error {
+// ensureWorktreeParents creates missing parent directories without traversing
+// symlinks or non-directory components in the working tree.
+func ensureWorktreeParents(a *app.App, rel string) (string, error) {
 	full, err := worktreePath(a, rel)
+	if err != nil {
+		return "", err
+	}
+	root, err := filepath.Abs(a.Repo.Root)
+	if err != nil {
+		return "", err
+	}
+	rootInfo, err := os.Lstat(root)
+	if err != nil {
+		return "", err
+	}
+	if !rootInfo.IsDir() || rootInfo.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("working-tree root is not a real directory")
+	}
+	parent, err := filepath.Rel(root, filepath.Dir(full))
+	if err != nil {
+		return "", err
+	}
+	current := root
+	if parent == "." {
+		return full, nil
+	}
+	for _, component := range strings.Split(parent, string(filepath.Separator)) {
+		current = filepath.Join(current, component)
+		info, statErr := os.Lstat(current)
+		if os.IsNotExist(statErr) {
+			if err := os.Mkdir(current, 0o755); err != nil && !os.IsExist(err) {
+				return "", err
+			}
+			info, statErr = os.Lstat(current)
+		}
+		if statErr != nil {
+			return "", statErr
+		}
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("refusing unsafe working-tree parent %s", current)
+		}
+	}
+	return full, nil
+}
+
+// writeFile atomically replaces a working-tree file without following a
+// symlink at the destination. Parent components are checked before writing.
+func writeFile(a *app.App, rel string, data []byte) error {
+	full, err := ensureWorktreeParents(a, rel)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+	tmp, err := os.CreateTemp(filepath.Dir(full), ".vstodo-write-*")
+	if err != nil {
 		return err
 	}
-	return os.WriteFile(full, data, 0o644)
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if info, err := os.Lstat(full); err == nil {
+		if info.IsDir() || (!info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0) {
+			return fmt.Errorf("refusing to replace non-file working-tree path %s", full)
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	return os.Rename(tmpPath, full)
 }
 
-// removeFile deletes a working-tree file if present.
+// removeFile deletes a working-tree file or symlink itself if present.
 func removeFile(a *app.App, rel string) error {
-	full, err := worktreePath(a, rel)
+	full, err := ensureWorktreeParents(a, rel)
 	if err != nil {
 		return err
 	}
