@@ -5,6 +5,7 @@ package ref
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,7 +111,7 @@ func (s *Store) readRef(refName string, seen map[string]bool, depth int) (sha1.D
 	if !info.Mode().IsRegular() {
 		return sha1.Zero, fmt.Errorf("ref: %s is not a regular file", refName)
 	}
-	b, err := os.ReadFile(path)
+	b, err := readRegularRefFile(path)
 	if err != nil {
 		return sha1.Zero, err
 	}
@@ -161,7 +162,7 @@ func (s *Store) UpdateRef(refName string, expected *sha1.Digest, next sha1.Diges
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("ref: %s is not a regular file", refName)
 		}
-		data, readErr := os.ReadFile(path)
+		data, readErr := readRegularRefFile(path)
 		if readErr != nil {
 			return readErr
 		}
@@ -313,7 +314,7 @@ func (s *Store) CurrentBranch() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b, err := os.ReadFile(path)
+	b, err := readRegularRefFile(path)
 	if err != nil {
 		return "", err
 	}
@@ -322,4 +323,37 @@ func (s *Store) CurrentBranch() (string, error) {
 		return strings.TrimPrefix(txt, "ref: refs/heads/"), nil
 	}
 	return "", nil
+}
+
+func readRegularRefFile(path string) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("ref: refusing non-regular reference file %s", path)
+	}
+	if info.Size() > 4096 {
+		return nil, fmt.Errorf("ref: reference file %s exceeds 4 KiB safety limit", path)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	openedInfo, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) {
+		return nil, fmt.Errorf("ref: reference file %s changed while opening", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(file, 4097))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > 4096 {
+		return nil, fmt.Errorf("ref: reference file %s exceeds 4 KiB safety limit", path)
+	}
+	return data, nil
 }
