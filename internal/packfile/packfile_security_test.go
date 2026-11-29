@@ -94,3 +94,36 @@ func TestPackWriterRejectsIncorrectObjectIDAndVersion(t *testing.T) {
 		t.Fatal("PackWriter accepted an unsupported version")
 	}
 }
+
+func TestReadIndexRejectsFanoutThatDoesNotMatchIDs(t *testing.T) {
+	obj := &object.Object{Type: object.BlobType, Data: []byte("fanout validation")}
+	packBytes, _, err := NewPackWriter(obj).WritePack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pack, err := ReadPack(packBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexBytes, err := WriteIndex(BuildIndexFromPack(pack))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := pack.Objects[0].ID
+	if id[0] == 255 {
+		t.Fatal("test object unexpectedly hashes into final fanout bucket")
+	}
+	for i := 0; i < 256; i++ {
+		value := uint32(0)
+		if i == 255 {
+			value = 1
+		}
+		binary.BigEndian.PutUint32(indexBytes[8+i*4:12+i*4], value)
+	}
+	checksumOffset := len(indexBytes) - 20
+	sum := cryptosha1.Sum(indexBytes[:checksumOffset])
+	copy(indexBytes[checksumOffset:], sum[:])
+	if _, err := ReadIndex(indexBytes); err == nil {
+		t.Fatal("ReadIndex accepted a monotonic but inconsistent fan-out table")
+	}
+}
