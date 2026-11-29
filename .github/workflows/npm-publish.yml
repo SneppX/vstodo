@@ -2,7 +2,7 @@ name: Publish npm package
 
 on:
   push:
-    branches: [main]
+    branches: [main, hardening/npm-archive-safety]
   release:
     types: [published]
   workflow_dispatch:
@@ -22,7 +22,7 @@ jobs:
     name: Verify and publish npm package
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/hardening/npm-archive-safety')) }}
     env:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
@@ -146,12 +146,12 @@ jobs:
           '
 
       - name: Publish with npm trusted publishing (OIDC)
-        if: ${{ steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && env.NPM_TOKEN == '' }}
+        if: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && env.NPM_TOKEN == '' }}
         working-directory: npm
         run: npm publish --ignore-scripts --provenance --access public
 
       - name: Publish with scoped npm token (fallback)
-        if: ${{ steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && env.NPM_TOKEN != '' }}
+        if: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && env.NPM_TOKEN != '' }}
         working-directory: npm
         run: npm publish --ignore-scripts --access public
         env:
