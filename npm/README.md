@@ -39,11 +39,17 @@ The package has no runtime npm dependencies. The install script uses Node.js bui
 
 ## Publishing
 
-Publishing is a separate, manually triggered operation:
+Publishing is a separate, manually triggered operation. The workflow validates the release tag, package version, required platform archives, checksum manifest, npm tests, and package contents before publishing. It does not run the package's postinstall script while publishing.
 
-1. Build and publish the matching VSTodo GitHub Release first.
-2. Set npm/package.json to the release version without the leading v.
-3. Configure the repository's NPM_TOKEN secret.
-4. Run the **Publish npm package** workflow with the matching release tag.
+**Preferred authentication: npm trusted publishing (OIDC)**
 
-The workflow is defined in .github/workflows/npm-publish.yml. Do not publish a package until the corresponding release assets exist and the package version matches them.
+1. On npmjs.com, open the `vstodo` package settings and add a GitHub Actions trusted publisher.
+2. Set the organization to `SneppX`, repository to `vstodo`, and workflow filename to `npm-publish.yml`.
+3. Allow direct `npm publish` for this trusted publisher.
+4. The workflow uses Node.js 22 and npm 11.5.1 or later, with short-lived OIDC authentication and automatic provenance when the package is public.
+
+**Fallback authentication**
+
+If trusted publishing is not configured, create a narrowly scoped npm publish token and store it as the repository secret `NPM_TOKEN`. Prefer OIDC because it avoids a long-lived write credential.
+
+After the matching GitHub Release is published, run the **Publish npm package** workflow manually with its release tag. The workflow is defined in `.github/workflows/npm-publish.yml`. Do not publish a package until the matching release assets exist and the package version matches them.
