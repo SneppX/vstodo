@@ -63,7 +63,7 @@ jobs:
           go build -o dist/vstodo-installer.exe ./cmd/vstodo-installer
           $x64Binary = (Resolve-Path 'dist/vstodo.exe').Path
           $x64InstallerBinary = (Resolve-Path 'dist/vstodo-installer.exe').Path
-          dotnet build installer/vstodo.wixproj -c Release -p:InstallerPlatform=x64 -p:VSTodoVersion=0.0.0 -p:VSTodoBinaryPath="$x64Binary" -p:VSTodoInstallerBinaryPath="$x64InstallerBinary" -p:OutputPath=..\dist\ -p:OutputName=vstodo-validation-amd64
+          dotnet build installer/vstodo.wixproj -c Release -p:Platform=x64 -p:InstallerPlatform=x64 -p:VSTodoVersion=0.0.0 -p:VSTodoBinaryPath="$x64Binary" -p:VSTodoInstallerBinaryPath="$x64InstallerBinary" -p:OutputPath=..\dist\ -p:OutputName=vstodo-validation-amd64
           if ($LASTEXITCODE -ne 0) { throw "WiX x64 MSI build failed with exit code $LASTEXITCODE" }
           if (-not (Test-Path "dist/vstodo-validation-amd64.msi")) { throw "x64 MSI output missing" }
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=0.0.0" "/DAppArch=amd64" "installer/vstodo-setup.iss"
@@ -78,7 +78,7 @@ jobs:
           Remove-Item Env:GOARCH
           $arm64Binary = (Resolve-Path 'dist/vstodo-arm64.exe').Path
           $arm64InstallerBinary = (Resolve-Path 'dist/vstodo-installer-arm64.exe').Path
-          dotnet build installer/vstodo.wixproj -c Release -p:InstallerPlatform=arm64 -p:VSTodoVersion=0.0.0 -p:VSTodoBinaryPath="$arm64Binary" -p:VSTodoInstallerBinaryPath="$arm64InstallerBinary" -p:OutputPath=..\dist\ -p:OutputName=vstodo-validation-arm64
+          dotnet build installer/vstodo.wixproj -c Release -p:Platform=arm64 -p:InstallerPlatform=arm64 -p:VSTodoVersion=0.0.0 -p:VSTodoBinaryPath="$arm64Binary" -p:VSTodoInstallerBinaryPath="$arm64InstallerBinary" -p:OutputPath=..\dist\ -p:OutputName=vstodo-validation-arm64
           if ($LASTEXITCODE -ne 0) { throw "WiX ARM64 MSI build failed with exit code $LASTEXITCODE" }
           if (-not (Test-Path "dist/vstodo-validation-arm64.msi")) { throw "ARM64 MSI output missing" }
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=0.0.0" "/DAppArch=arm64" "installer/vstodo-setup.iss"
