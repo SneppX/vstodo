@@ -179,3 +179,55 @@ func TestWriteTreeRejectsSymlinkParent(t *testing.T) {
 		t.Fatalf("outside file exists or stat failed unexpectedly: %v", statErr)
 	}
 }
+
+func TestLocalTransportCloneRejectsSymlinkedSourceHEAD(t *testing.T) {
+	src := makeRepo(t, filepath.Join(t.TempDir(), "src"))
+	dst, err := app.Init(filepath.Join(t.TempDir(), "dst"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	headPath := filepath.Join(src.Repo.GitDir, "HEAD")
+	if err := os.Remove(headPath); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "outside-head")
+	if err := os.WriteFile(target, []byte("ref: refs/heads/main\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, headPath); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := NewLocalTransport().Clone(src, dst); err == nil {
+		t.Fatal("Clone accepted a symlinked source HEAD")
+	}
+}
+
+func TestLocalTransportCloneRejectsSymlinkedDestinationHEAD(t *testing.T) {
+	src := makeRepo(t, filepath.Join(t.TempDir(), "src"))
+	dst, err := app.Init(filepath.Join(t.TempDir(), "dst"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	headPath := filepath.Join(dst.Repo.GitDir, "HEAD")
+	if err := os.Remove(headPath); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside-head")
+	const original = "outside data must remain unchanged\n"
+	if err := os.WriteFile(outside, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, headPath); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := NewLocalTransport().Clone(src, dst); err == nil {
+		t.Fatal("Clone accepted a symlinked destination HEAD")
+	}
+	got, err := os.ReadFile(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != original {
+		t.Fatalf("outside file changed to %q", got)
+	}
+}
