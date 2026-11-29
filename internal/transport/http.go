@@ -26,6 +26,13 @@ type RemoteRef struct {
 	Hash sha1.Digest
 }
 
+const (
+	maxRemotePackSize  = 1 << 30
+	maxRemoteWantIDs   = 10_000
+	maxRemoteHaveIDs   = 100_000
+	maxReceiveStatusBytes = 8 << 20
+)
+
 // HTTPTransport reads references from Git smart-HTTP upload-pack endpoints.
 type HTTPTransport struct {
 	Client *http.Client
@@ -33,7 +40,7 @@ type HTTPTransport struct {
 
 // NewHTTPTransport returns an HTTP transport with bounded request timeouts.
 func NewHTTPTransport() *HTTPTransport {
-	return &HTTPTransport{Client: &http.Client{Timeout: 20 * time.Second}}
+	return &HTTPTransport{Client: &http.Client{Timeout: 5 * time.Minute}}
 }
 
 // FetchPack requests objects reachable from the supplied tips using Git smart HTTP v0.
@@ -46,6 +53,9 @@ func (t *HTTPTransport) FetchPack(ctx context.Context, remoteURL, token string, 
 func (t *HTTPTransport) FetchPackWithHaves(ctx context.Context, remoteURL, token string, wants, haves []sha1.Digest) ([]byte, error) {
 	if len(wants) == 0 {
 		return nil, errors.New("remote: at least one object ID is required")
+	}
+	if len(wants) > maxRemoteWantIDs || len(haves) > maxRemoteHaveIDs {
+		return nil, errors.New("remote: reference negotiation exceeds safety limits")
 	}
 	u, err := validateRemoteURL(remoteURL, token)
 	if err != nil {
@@ -104,11 +114,10 @@ func (t *HTTPTransport) FetchPackWithHaves(ctx context.Context, remoteURL, token
 	if contentType := resp.Header.Get("Content-Type"); !strings.HasPrefix(contentType, "application/x-git-upload-pack-result") {
 		return nil, fmt.Errorf("remote: unexpected fetch content type %q", contentType)
 	}
-	return parseSidebandPack(io.LimitReader(resp.Body, (1<<30)+1))
+	return parseSidebandPack(io.LimitReader(resp.Body, maxRemotePackSize+1))
 }
 
 func parseSidebandPack(body io.Reader) ([]byte, error) {
-	const maxPackSize = 1 << 30
 	r := bufio.NewReader(body)
 	var pack bytes.Buffer
 	for {
@@ -130,7 +139,7 @@ func parseSidebandPack(body io.Reader) ([]byte, error) {
 		}
 		switch packet.data[0] {
 		case 1:
-			if pack.Len()+len(packet.data)-1 > maxPackSize {
+			if pack.Len()+len(packet.data)-1 > maxRemotePackSize {
 				return nil, errors.New("remote: pack exceeds 1 GiB safety limit")
 			}
 			_, _ = pack.Write(packet.data[1:])
