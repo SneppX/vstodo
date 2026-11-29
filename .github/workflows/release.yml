@@ -162,6 +162,7 @@ jobs:
       actions: write
       contents: write
       id-token: write
+      attestations: write
     steps:
       - name: Download all published release assets
         env:
@@ -186,3 +187,33 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "$RELEASE_TAG" dist/checksums.txt --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Create signed provenance for every release asset
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: dist/*
+
+      - name: Verify signed provenance for every release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ATTESTATION_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for asset in dist/*; do
+            gh attestation verify "$asset" \
+              --repo "$GITHUB_REPOSITORY" \
+              --bundle "$ATTESTATION_BUNDLE" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          done
+
+      - name: Publish signed provenance bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ATTESTATION_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$ATTESTATION_BUNDLE" dist/attestation.sigstore.json
+          gh release upload "$RELEASE_TAG" dist/attestation.sigstore.json --repo "$GITHUB_REPOSITORY" --clobber

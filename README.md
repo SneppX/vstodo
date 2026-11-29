@@ -21,6 +21,20 @@ Download a verified installer or portable archive from the [latest release](http
 
 See [Windows installation](windows-Install-README.md), [Linux installation](linux-Install-README.md) and [macOS installation](macOS-Install-README.md) for platform-specific instructions.
 
+## Verify release downloads
+
+New releases produced by the release workflow include a Sigstore-signed SLSA provenance bundle named `attestation.sigstore.json`. Verify the checksum manifest and each downloaded asset against the official VSTodo release workflow before installation:
+
+```sh
+gh attestation verify ./checksums.txt -R SneppX/vstodo --bundle ./attestation.sigstore.json --signer-workflow SneppX/vstodo/.github/workflows/release.yml
+sha256sum --check checksums.txt
+gh attestation verify ./vstodo_<version>_linux_amd64.tar.gz -R SneppX/vstodo --bundle ./attestation.sigstore.json --signer-workflow SneppX/vstodo/.github/workflows/release.yml
+```
+
+Use the exact asset filename you downloaded. GitHub CLI can also fetch the attestation online without the `--bundle` option. Older releases created before provenance was enabled may not have an attestation bundle.
+
+These attestations verify the release workflow identity and build provenance. They are not Windows Authenticode signatures or Apple Developer ID signatures/notarization; those operating-system trust layers are separate and are not included yet.
+
 ## Core capabilities
 
 - Repository initialization and Git repository adoption
@@ -63,7 +77,7 @@ The installer is included in native packages and portable release archives.
 
 ## Project status
 
-VSTodo is under active development. Its CLI implements a broad set of local version-control operations and an initial HTTP remote transport. Git protocol coverage, security hardening, interoperability testing and installer signing remain active work.
+VSTodo is under active development. Its CLI implements a broad set of local version-control operations and an initial HTTP remote transport. Git protocol coverage, security hardening, interoperability testing, and Windows/macOS platform signing remain active work.
 
 ## License
 

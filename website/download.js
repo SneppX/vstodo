@@ -6,6 +6,7 @@ const platformSelect = document.getElementById("platform");
 const architectureSelect = document.getElementById("architecture");
 const results = document.getElementById("download-results");
 const checksumLink = document.getElementById("checksum-link");
+const attestationLink = document.getElementById("attestation-link");
 const releaseList = document.getElementById("release-list");
 
 function detectPlatform() {
@@ -130,6 +131,11 @@ function renderDownloads(release) {
   if (checksumLink) {
     const checksum = byName.get("checksums.txt");
     checksumLink.href = checksum ? checksum.browser_download_url : (release.html_url || "https://github.com/SneppX/vstodo/releases");
+  }
+  if (attestationLink) {
+    const attestation = byName.get("attestation.sigstore.json");
+    attestationLink.hidden = !attestation;
+    if (attestation) attestationLink.href = attestation.browser_download_url;
   }
 }
 

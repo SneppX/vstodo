@@ -32,7 +32,7 @@
       </div>
       <p class="notice">BSD, illumos and Solaris targets are experimental portable archives. They are cross-build validated, but native runtime testing is not yet part of CI. Package availability is read from the latest published release; some targets may appear in a future release.</p>
       <div id="download-results" class="asset-list" aria-live="polite"><p class="notice">Connecting to GitHub Releases…</p></div>
-      <div class="verify-panel"><div><strong>Verify every download</strong><p>Each release includes a SHA-256 checksum manifest. Verify the file before installing it.</p></div><a id="checksum-link" class="button button-quiet" href="https://github.com/SneppX/vstodo/releases/latest" target="_blank" rel="noopener noreferrer">Get checksums</a></div>
+      <div class="verify-panel"><div><strong>Verify every download</strong><p>New releases include signed build provenance and a SHA-256 manifest. Verify provenance before installing.</p></div><a id="attestation-link" class="button button-quiet" href="https://github.com/SneppX/vstodo/releases/latest" target="_blank" rel="noopener noreferrer" hidden>Signed provenance</a><a id="checksum-link" class="button button-quiet" href="https://github.com/SneppX/vstodo/releases/latest" target="_blank" rel="noopener noreferrer">Get checksums</a></div>
     </section>
 
     <section class="section compact-section">
@@ -42,7 +42,7 @@
         <article class="guide-card"><h3>macOS</h3><p>Use the PKG installer or open the DMG image. Choose amd64 for Intel Macs and arm64 for Apple Silicon.</p></article>
         <article class="guide-card"><h3>Linux</h3><p>Choose DEB, RPM, APK or Arch packages for your distribution, or use the portable TAR.GZ archive.</p></article>
       </div>
-      <p class="notice warning">Current release packages are not code-signed or notarized. Review the installation notes and verify checksums before installing.</p>
+      <p class="notice warning">Older releases may not include signed provenance. New releases include a Sigstore-signed build attestation. This is separate from Windows Authenticode and Apple Developer ID signing/notarization, which are not provided yet.</p>
     </section>
   
   </main>

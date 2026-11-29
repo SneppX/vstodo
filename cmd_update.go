@@ -66,9 +66,6 @@ func cmdUpdate(args []string) error {
 		fmt.Printf("Release notes and downloads: %s\n", release.HTMLURL)
 		return nil
 	}
-	if os.Getenv("VSTODO_NPM_PACKAGE") == "1" {
-		return errors.New("this installation is managed by npm; update it with npm install -g vstodo@latest")
-	}
 	assetName, method, err := selectVSTodoUpdateAsset(release.TagName)
 	if err != nil {
 		fmt.Printf("Automatic installation is not supported for this installation: %v\n", err)

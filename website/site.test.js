@@ -51,6 +51,8 @@ test("download page exposes supported desktop and Unix platform choices", () => 
   assert.match(html, /id="architecture"/);
   assert.match(html, /id="download-results"/);
   assert.match(html, /id="checksum-link"/);
+  assert.match(html, /id="attestation-link"/);
+  assert.ok(script.includes("attestation.sigstore.json"), "missing signed provenance asset mapping");
   for (const platform of ["windows", "macos", "linux", "freebsd", "openbsd", "netbsd", "dragonfly", "illumos", "solaris"]) {
     assert.ok(html.includes(`value="${platform}"`), `missing platform selector option: ${platform}`);
   }
@@ -59,8 +61,6 @@ test("download page exposes supported desktop and Unix platform choices", () => 
   assert.ok(script.includes("vstodo-${version}-windows-${arch}.msi"), "missing architecture-specific Windows MSI mapping");
   assert.ok(script.includes("function updateArchitectureOptions()"), "architecture selector must disable unsupported ARM64 targets");
 });
-
-
 
 
 test("documentation explains global help, fsck and release updates", () => {
