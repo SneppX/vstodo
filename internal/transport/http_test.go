@@ -279,3 +279,27 @@ func TestValidateRemoteURLProtectsAuthenticationTokens(t *testing.T) {
 		t.Errorf("unauthenticated HTTP remote unexpectedly failed: %v", err)
 	}
 }
+
+func TestPushPackRejectsHTTPSDowngradeRedirect(t *testing.T) {
+	var targetCalled atomic.Bool
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetCalled.Store(true)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/git-receive-pack", http.StatusFound)
+	}))
+	defer server.Close()
+
+	transport := NewHTTPTransport()
+	transport.Client = server.Client()
+	err := transport.PushPack(context.Background(), server.URL, "secret-token", sha1.Zero, sha1.Digest{1}, "refs/heads/main", []byte("pack"))
+	if err == nil {
+		t.Fatal("PushPack followed an HTTPS-to-HTTP redirect")
+	}
+	if targetCalled.Load() {
+		t.Fatal("PushPack sent an authenticated request to the HTTP redirect target")
+	}
+}
