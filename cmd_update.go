@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"vstodo/internal/releaseverify"
 )
 
 const (
@@ -63,6 +65,10 @@ func cmdUpdate(args []string) error {
 	}
 	fmt.Printf("Update available: VSTodo %s -> %s\n", current, release.TagName)
 	if checkOnly {
+		if _, err := verifyVSTodoReleaseMetadata(ctx, release); err != nil {
+			return fmt.Errorf("release provenance verification failed: %w", err)
+		}
+		fmt.Println("Signed release provenance verified.")
 		fmt.Printf("Release notes and downloads: %s\n", release.HTMLURL)
 		return nil
 	}
@@ -76,7 +82,7 @@ func cmdUpdate(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Verified %s against the release SHA-256 manifest.\n", assetName)
+	fmt.Printf("Verified signed release provenance and SHA-256 for %s.\n", assetName)
 	if err := launchVSTodoUpdate(downloaded, method); err != nil {
 		return err
 	}
@@ -215,21 +221,8 @@ func selectVSTodoUpdateAsset(tag string) (string, string, error) {
 	}
 }
 
-func downloadVerifiedVSTodoAsset(ctx context.Context, release githubRelease, assetName string) (string, error) {
-	var assetURL string
-	for _, asset := range release.Assets {
-		if asset.Name == assetName {
-			assetURL = asset.BrowserDownloadURL
-			break
-		}
-	}
-	if assetURL == "" {
-		return "", fmt.Errorf("release %s does not contain %s", release.TagName, assetName)
-	}
-	if err := validateVSTodoDownloadURL(assetURL); err != nil {
-		return "", err
-	}
-	client := &http.Client{
+func newVSTodoReleaseHTTPClient() *http.Client {
+	return &http.Client{
 		Timeout: 2 * time.Minute,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 6 {
@@ -238,28 +231,79 @@ func downloadVerifiedVSTodoAsset(ctx context.Context, release githubRelease, ass
 			return validateVSTodoDownloadURL(req.URL.String())
 		},
 	}
-	manifestURL := fmt.Sprintf("https://github.com/SneppX/vstodo/releases/download/%s/checksums.txt", url.PathEscape(release.TagName))
-	manifestReq, err := http.NewRequestWithContext(ctx, http.MethodGet, manifestURL, nil)
+}
+
+func findVSTodoReleaseAssetURL(release githubRelease, name string) (string, error) {
+	for _, asset := range release.Assets {
+		if asset.Name != name {
+			continue
+		}
+		if err := validateVSTodoDownloadURL(asset.BrowserDownloadURL); err != nil {
+			return "", err
+		}
+		return asset.BrowserDownloadURL, nil
+	}
+	return "", fmt.Errorf("release %s does not contain %s", release.TagName, name)
+}
+
+func downloadVSTodoReleaseAsset(ctx context.Context, client *http.Client, release githubRelease, name string, maxSize int64) ([]byte, error) {
+	assetURL, err := findVSTodoReleaseAssetURL(release, name)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, assetURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "VSTodo-Updater")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("download release asset %s: %w", name, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("release asset %s returned HTTP %d", name, resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("read release asset %s: %w", name, err)
+	}
+	if len(data) == 0 || int64(len(data)) > maxSize {
+		return nil, fmt.Errorf("release asset %s is empty or exceeds the size limit", name)
+	}
+	return data, nil
+}
+
+func verifyVSTodoReleaseMetadata(ctx context.Context, release githubRelease) ([]byte, error) {
+	client := newVSTodoReleaseHTTPClient()
+	manifest, err := downloadVSTodoReleaseAsset(ctx, client, release, "checksums.txt", 1<<20)
+	if err != nil {
+		return nil, fmt.Errorf("download release checksum manifest: %w", err)
+	}
+	attestation, err := downloadVSTodoReleaseAsset(ctx, client, release, "attestation.sigstore.json", 8<<20)
+	if err != nil {
+		return nil, fmt.Errorf("download signed release provenance: %w", err)
+	}
+	if err := releaseverify.Verify(ctx, release.TagName, manifest, attestation); err != nil {
+		return nil, err
+	}
+	return manifest, nil
+}
+
+func downloadVerifiedVSTodoAsset(ctx context.Context, release githubRelease, assetName string) (string, error) {
+	assetURL, err := findVSTodoReleaseAssetURL(release, assetName)
 	if err != nil {
 		return "", err
 	}
-	manifestReq.Header.Set("User-Agent", "VSTodo-Updater")
-	manifestResp, err := client.Do(manifestReq)
+	manifestBytes, err := verifyVSTodoReleaseMetadata(ctx, release)
 	if err != nil {
-		return "", fmt.Errorf("download release checksums: %w", err)
-	}
-	manifestBytes, readErr := io.ReadAll(io.LimitReader(manifestResp.Body, (1<<20)+1))
-	_ = manifestResp.Body.Close()
-	if readErr != nil {
-		return "", readErr
-	}
-	if manifestResp.StatusCode != http.StatusOK || len(manifestBytes) > 1<<20 {
-		return "", errors.New("could not read the release checksum manifest")
+		return "", fmt.Errorf("release provenance verification failed: %w", err)
 	}
 	expected, err := checksumForVSTodoAsset(string(manifestBytes), assetName)
 	if err != nil {
 		return "", err
 	}
+	client := newVSTodoReleaseHTTPClient()
 	assetReq, err := http.NewRequestWithContext(ctx, http.MethodGet, assetURL, nil)
 	if err != nil {
 		return "", err

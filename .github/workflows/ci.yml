@@ -105,6 +105,24 @@ jobs:
         if: runner.os == 'Linux'
         run: go test -race -count=1 ./...
 
+  release-verification:
+    name: Verify Sigstore provenance verifier
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify a known-good Sigstore bundle and reject tampering
+        env:
+          VSTODO_TEST_SIGSTORE: "1"
+        run: go test ./internal/releaseverify -run TestVerifyBundleFixture -count=1
+
   website:
     name: Validate website and native download documentation
     runs-on: ubuntu-latest
