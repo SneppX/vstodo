@@ -200,9 +200,12 @@ function validateZipArchive(data, allowed) {
     seen.add(name);
     const hostOS = madeBy >>> 8;
     const unixMode = externalAttributes >>> 16;
+    const dosAttributes = externalAttributes & 0xffff;
     const fileType = unixMode & 0o170000;
     if ((hostOS === 3 && fileType !== 0 && fileType !== 0o100000) ||
-        (externalAttributes & 0x10) !== 0) throw new Error(`ZIP archive contains a non-regular file: ${name}`);
+        (dosAttributes & 0x10) !== 0 || (dosAttributes & 0x400) !== 0) {
+      throw new Error(`ZIP archive contains a non-regular or reparse-point file: ${name}`);
+    }
     expandedBytes += uncompressedSize;
     if (expandedBytes > MAX_ARCHIVE_BYTES) throw new Error("ZIP archive expands beyond the 256 MiB safety limit.");
     if (localOffset + 30 > data.length || data.readUInt32LE(localOffset) !== 0x04034b50) throw new Error("ZIP local file header is invalid.");
