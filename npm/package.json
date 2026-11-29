@@ -5,7 +5,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/SneppX/vstodo"
+    "url": "git+https://github.com/SneppX/vstodo.git"
   },
   "homepage": "https://sneppx.github.io/vstodo/",
   "bugs": {
