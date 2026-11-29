@@ -7,6 +7,8 @@ const {
   validateRepository,
   assertTrustedHTTPSURL,
   checksumFor,
+  validateArchiveName,
+  validateZipArchive,
 } = require("./install");
 
 
