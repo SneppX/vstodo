@@ -20,7 +20,8 @@
   "files": [
     "bin/",
     "install.js",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "os": [
     "darwin",
