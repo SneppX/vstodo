@@ -45,10 +45,10 @@ Publishing is handled by `.github/workflows/npm-publish.yml`. It validates the r
 
 **Preferred authentication: npm trusted publishing (OIDC)**
 
-After the package exists on npm, open its settings and add a GitHub Actions trusted publisher with organization `SneppX`, repository `vstodo`, and workflow filename `npm-publish.yml`. Allow direct `npm publish`. The workflow uses Node.js 22 and npm 11.5.1 or later; npm creates provenance automatically for a public package published from this public GitHub repository.
+After the initial package exists on npm, open its settings and add a GitHub Actions trusted publisher with organization `SneppX`, repository `vstodo`, and workflow filename `npm-publish.yml`. Allow direct `npm publish`. Then set the GitHub repository variable `NPM_TRUSTED_PUBLISHING` to `true`. The workflow uses Node.js 22 and npm 11.5.1 or later and publishes with provenance from this public GitHub repository.
 
 **Initial publication / fallback**
 
-If npm does not allow a trusted publisher to be configured before the first package publication, add a narrowly scoped npm publish token as the GitHub repository secret `NPM_TOKEN` for the initial publish. After the package is created, configure OIDC trusted publishing and remove the long-lived token. The workflow uses OIDC whenever `NPM_TOKEN` is empty and falls back to the secret only when it is present.
+For the initial publication, add an npm granular access token with package publish permission as the GitHub repository secret `NPM_TOKEN`. After the package is created, configure OIDC trusted publishing, set `NPM_TRUSTED_PUBLISHING=true`, and remove the long-lived token. If neither authentication method is configured, the workflow validates the package and release but safely defers publication instead of failing.
 
-The workflow automatically attempts publication after a push to `main` or a published GitHub Release, and it can also be started manually with a release tag. It skips versions already present on npm and waits for the matching GitHub Release assets before publishing.
+The workflow checks for publication after a push to `main` or a published GitHub Release, and it can also be started manually with a release tag. It skips versions already present on npm and waits for the matching GitHub Release assets before publishing.
