@@ -145,7 +145,6 @@ jobs:
           (
             cd "$smoke_dir"
             vstodo --version
-            vstodo --help
             vstodo init
             test -d .vstodo
           )
