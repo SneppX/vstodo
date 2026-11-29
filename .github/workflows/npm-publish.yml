@@ -1,8 +1,6 @@
 name: Publish npm package
 
 on:
-  push:
-    branches: [main]
   release:
     types: [published]
   workflow_dispatch:
@@ -22,17 +20,16 @@ jobs:
     name: Verify and publish npm package
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     env:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
 
@@ -153,12 +150,12 @@ jobs:
           echo "::notice::npm package is verified but not published. Configure an NPM_TOKEN secret or set the NPM_TRUSTED_PUBLISHING repository variable to true after configuring npm trusted publishing."
 
       - name: Publish with npm trusted publishing (OIDC)
-        if: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && steps.auth.outputs.skip != 'true' && env.NPM_TOKEN == '' && vars.NPM_TRUSTED_PUBLISHING == 'true' }}
+        if: ${{ steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && steps.auth.outputs.skip != 'true' && env.NPM_TOKEN == '' && vars.NPM_TRUSTED_PUBLISHING == 'true' }}
         working-directory: npm
         run: npm publish --ignore-scripts --provenance --access public
 
       - name: Publish with scoped npm token (fallback)
-        if: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && env.NPM_TOKEN != '' }}
+        if: ${{ steps.release.outputs.skip != 'true' && steps.registry.outputs.skip != 'true' && env.NPM_TOKEN != '' }}
         working-directory: npm
         run: npm publish --ignore-scripts --access public
         env:
