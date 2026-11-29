@@ -32,7 +32,6 @@ func main() {
 		return
 	}
 
-
 	// Help is a global CLI operation and must work outside a repository.
 	if cmd == "-h" || cmd == "--help" || cmd == "help" {
 		printCommandHelp(args)
