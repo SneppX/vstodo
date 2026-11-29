@@ -58,15 +58,12 @@ func cmdUpdate(args []string) error {
 		return err
 	}
 	if comparison >= 0 {
-		fmt.Printf("VSTodo %s is up to date. Latest stable release: %s.
-", current, release.TagName)
+		fmt.Printf("VSTodo %s is up to date. Latest stable release: %s.\n", current, release.TagName)
 		return nil
 	}
-	fmt.Printf("Update available: VSTodo %s -> %s
-", current, release.TagName)
+	fmt.Printf("Update available: VSTodo %s -> %s\n", current, release.TagName)
 	if checkOnly {
-		fmt.Printf("Release notes and downloads: %s
-", release.HTMLURL)
+		fmt.Printf("Release notes and downloads: %s\n", release.HTMLURL)
 		return nil
 	}
 	if os.Getenv("VSTODO_NPM_PACKAGE") == "1" {
@@ -74,18 +71,15 @@ func cmdUpdate(args []string) error {
 	}
 	assetName, method, err := selectVSTodoUpdateAsset(release.TagName)
 	if err != nil {
-		fmt.Printf("Automatic installation is not supported for this installation: %v
-", err)
-		fmt.Printf("Download the official installer here: %s
-", release.HTMLURL)
+		fmt.Printf("Automatic installation is not supported for this installation: %v\n", err)
+		fmt.Printf("Download the official installer here: %s\n", release.HTMLURL)
 		return nil
 	}
 	downloaded, err := downloadVerifiedVSTodoAsset(ctx, release, assetName)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Verified %s against the release SHA-256 manifest.
-", assetName)
+	fmt.Printf("Verified %s against the release SHA-256 manifest.\n", assetName)
 	if err := launchVSTodoUpdate(downloaded, method); err != nil {
 		return err
 	}
@@ -93,8 +87,7 @@ func cmdUpdate(args []string) error {
 		_ = os.Remove(downloaded)
 		_ = os.Remove(filepath.Dir(downloaded))
 	} else {
-		fmt.Printf("Installer launched. Temporary file: %s
-", downloaded)
+		fmt.Printf("Installer launched. Temporary file: %s\n", downloaded)
 	}
 	return nil
 }
