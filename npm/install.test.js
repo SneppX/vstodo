@@ -92,7 +92,7 @@ test("reads the exact archive checksum from a GoReleaser manifest", () => {
 });
 
 test("rejects traversal, absolute, nested, and unexpected archive paths", () => {
-  for (const name of ["../vstodo", "/vstodo", "C:\\\\vstodo.exe", "folder/vstodo", "folder\\\\vstodo", "evil.txt"]) {
+  for (const name of ["../vstodo", "/vstodo", "C:\\vstodo.exe", "folder/vstodo", "folder\\vstodo", "evil.txt"]) {
     assert.throws(() => validateArchiveName(name, allowed));
   }
 });
