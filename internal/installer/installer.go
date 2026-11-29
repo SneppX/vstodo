@@ -3,6 +3,7 @@ package installer
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -286,15 +287,33 @@ func Uninstall(root string) (Paths, error) {
 		return Paths{}, fmt.Errorf("remove installer manifest: %w", err)
 	}
 	if deferredSelfRemoval {
-		command := fmt.Sprintf("timeout /t 2 /nobreak >nul & del /f /q \"%s\" & rmdir \"%s\" & rmdir \"%s\"", paths.Installer, paths.BinDir, paths.Root)
-		if err := exec.Command("cmd.exe", "/C", command).Start(); err != nil {
+		program, args := windowsCleanupCommand(paths)
+		if err := exec.Command(program, args...).Start(); err != nil {
 			return Paths{}, fmt.Errorf("schedule removal of running installer: %w", err)
 		}
+
 	} else {
 		_ = os.Remove(paths.BinDir)
 		_ = os.Remove(paths.Root)
 	}
 	return paths, nil
+}
+
+func windowsCleanupCommand(paths Paths) (string, []string) {
+	payload := strings.Join([]string{paths.Installer, paths.BinDir, paths.Root}, "\x00")
+	encoded := base64.StdEncoding.EncodeToString([]byte(payload))
+	script := "$paths = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + encoded + "')).Split([char]0); Start-Sleep -Seconds 2; Remove-Item -LiteralPath $paths[0] -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $paths[1] -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $paths[2] -Force -ErrorAction SilentlyContinue"
+	return "powershell.exe", []string{"-NoProfile", "-NonInteractive", "-Command", script}
+}
+
+func quotePOSIXShell(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
+}
+
+func quoteFishShell(value string) string {
+	value = strings.ReplaceAll(value, "\\", "\\\\")
+	value = strings.ReplaceAll(value, "'", "\\'")
+	return "'" + value + "'"
 }
 
 func AddToUserPath(dir string) error {
@@ -513,11 +532,9 @@ func updateShellPath(dir string, add bool) error {
 		}
 	}
 	if add {
-		quoted := strings.ReplaceAll(dir, "\\", "\\\\")
-		quoted = strings.ReplaceAll(quoted, "\"", "\\\"")
-		pathLine := "export PATH=\"" + quoted + ":$PATH\""
+		pathLine := "export PATH=" + quotePOSIXShell(dir) + ":$PATH"
 		if shell == "fish" {
-			pathLine = "set -gx PATH \"" + quoted + "\" $PATH"
+			pathLine = "set -gx PATH " + quoteFishShell(dir) + " $PATH"
 		}
 		block := begin + "\n" + pathLine + "\n" + end + "\n"
 		if content != "" {
