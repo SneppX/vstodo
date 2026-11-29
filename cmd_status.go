@@ -27,6 +27,10 @@ func cmdStatus(a *app.App, args []string) error {
 	fmt.Printf("On branch %s\n", branch)
 
 	headID, err := currentCommitID(a)
+	if errors.Is(err, ref.ErrNotFound) {
+		headID = sha1.Zero
+		err = nil
+	}
 	if err != nil {
 		return err
 	}
