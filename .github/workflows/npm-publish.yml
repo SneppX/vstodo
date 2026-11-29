@@ -90,7 +90,13 @@ jobs:
             }
           '
 
-      - name: Publish package without running lifecycle scripts
+      - name: Publish with npm trusted publishing (OIDC)
+        if: ${{ secrets.NPM_TOKEN == '' }}
+        working-directory: npm
+        run: npm publish --ignore-scripts --provenance --access public
+
+      - name: Publish with scoped npm token (fallback)
+        if: ${{ secrets.NPM_TOKEN != '' }}
         working-directory: npm
         run: npm publish --ignore-scripts --access public
         env:
