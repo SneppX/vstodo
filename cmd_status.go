@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -8,6 +9,7 @@ import (
 	"vstodo/internal/app"
 	"vstodo/internal/commit"
 	"vstodo/internal/object"
+	"vstodo/internal/ref"
 	"vstodo/internal/sha1"
 )
 
