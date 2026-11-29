@@ -19,7 +19,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 10;
 
 function validateReleaseVersion(value) {
-  if (typeof value !== "string" || !/^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$/.test(value)) {
+  if (typeof value !== "string" || !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(value)) {
     throw new Error(`Invalid VSTodo release version: ${value}`);
   }
   return value;
@@ -96,8 +96,8 @@ async function readText(url, maxBytes) {
 }
 
 function checksumFor(manifest, assetName) {
-  for (const line of manifest.split(/\\r?\\n/)) {
-    const match = /^([a-fA-F0-9]{64})\\s+\\*?(.+?)\\s*$/.exec(line);
+  for (const line of manifest.split(/\r?\n/)) {
+    const match = /^([a-fA-F0-9]{64})\s+\*?(.+?)\s*$/.exec(line);
     if (match && path.posix.basename(match[2]) === assetName) return match[1].toLowerCase();
   }
   throw new Error(`No SHA-256 checksum found for ${assetName} in checksums.txt.`);
@@ -143,8 +143,8 @@ function allowedArchiveNames(platform) {
 
 function validateArchiveName(name, allowed) {
   if (typeof name !== "string" || name.length === 0 || name.length > 128 ||
-      name.includes("\\\\") || name.includes("/") || name.includes("\\0") ||
-      /[\\x00-\\x1f\\x7f]/.test(name) || name === "." || name === ".." ||
+      name.includes("\\") || name.includes("/") || name.includes("\0") ||
+      /[\x00-\x1f\x7f]/.test(name) || name === "." || name === ".." ||
       path.isAbsolute(name) || !allowed.has(name)) {
     throw new Error(`Unsafe or unexpected archive entry: ${JSON.stringify(name)}`);
   }
@@ -234,8 +234,8 @@ function runListing(command, args) {
 }
 
 function validateTarArchive(archive, allowed) {
-  const names = runListing("tar", ["-tzf", archive]).split(/\\r?\\n/).filter(Boolean);
-  const details = runListing("tar", ["-tvzf", archive]).split(/\\r?\\n/).filter(Boolean);
+  const names = runListing("tar", ["-tzf", archive]).split(/\r?\n/).filter(Boolean);
+  const details = runListing("tar", ["-tvzf", archive]).split(/\r?\n/).filter(Boolean);
   if (names.length === 0 || names.length > MAX_ARCHIVE_ENTRIES || details.length !== names.length) {
     throw new Error("Tar archive contains an invalid number of entries.");
   }
@@ -248,9 +248,9 @@ function validateTarArchive(archive, allowed) {
     seen.add(name);
     if (!details[i].startsWith("-")) throw new Error(`Tar archive contains a link or non-regular file: ${name}`);
     if (!details[i].endsWith(name)) throw new Error(`Tar archive listing could not be safely parsed: ${name}`);
-    const fields = details[i].trim().split(/\\s+/);
+    const fields = details[i].trim().split(/\s+/);
     const sizeField = fields[1] && fields[1].includes("/") ? fields[2] : fields[3];
-    if (!/^\\d+$/.test(sizeField || "")) throw new Error(`Tar archive entry size could not be validated: ${name}`);
+    if (!/^\d+$/.test(sizeField || "")) throw new Error(`Tar archive entry size could not be validated: ${name}`);
     expandedBytes += Number(sizeField);
     if (!Number.isSafeInteger(expandedBytes) || expandedBytes > MAX_ARCHIVE_BYTES) {
       throw new Error("Tar archive expands beyond the 256 MiB safety limit.");
