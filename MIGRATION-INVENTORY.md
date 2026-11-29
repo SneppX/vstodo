@@ -248,61 +248,30 @@ Each `cmd_*.go` file maps to a C CLI implementation. Key examples:
 
 ---
 
-## 19. Distribution (Pre-Migration)
+## 19. Current distribution and implementation status
 
-| Component | Status |
-|-----------|--------|
-| `npm/` — Deleted | Already removed from repo |
-| `website/` — GitHub Pages | Already deployed at `https://SneppX.github.io/vstodo/` |
-| `installer/` — Inno Setup + READMEs | Already created for v0.1.2 |
-| `vstodo update` command | Already added to binary |
-| GitHub Release `v0.1.2` | Already pushed with 7 assets |
+This section supersedes the historical distribution notes above.
 
----
+| Component | Current status |
+|-----------|----------------|
+| Go implementation | Canonical production implementation; actively maintained |
+| C implementation | Exploratory and incomplete; migration paused |
+| npm wrapper | Present in `npm/`; tested in CI; initial public npm publication is pending npm publisher authentication |
+| Website | Maintained in `website/` and deployed through GitHub Pages from `docs/` |
+| Native installers | Windows EXE/MSI and macOS PKG/DMG; platform archives are built by the release workflow |
+| Latest published GitHub Release | `v0.2.0` at the time this inventory was refreshed |
 
-## 20. Unexplained / Requiring Investigation
+## 20. Historical investigation notes
 
-The following components were referenced but may need closer inspection:
+The original audit listed the following as areas requiring investigation. These entries are retained as historical notes, not as current statements that the components are missing:
 
-- `internal/walk/` — Walkfiles utility (purpose under investigation)
-- `internal/migrate/export.go` — Git export functionality
-- `internal/packfile/security tests` — Packfile security validation
-- `.vstodo/` — Default repository metadata structure
-- Benchmark files in `benchmark/`
-- Example files in `examples/`
+- `internal/walk/` — commit graph traversal and walk helpers
+- `internal/migrate/` — Git adoption and export paths
+- `internal/packfile/` — pack parsing, writing, delta resolution, and security tests
+- `.vstodo/` — repository metadata layout
+- `benchmark/` — Go benchmarks
+- `examples/` — embedded VSTodo examples
 
----
+## Migration status
 
-## Migration Priority Order
-
-1. **Core data types** (sha1, object, tree, commit) — Foundation for everything else
-2. **Repository management** (repo, ref, storage) — Init, refs, object storage
-3. **Index** — Staging area, essential for add/commit workflow
-4. **CLI commands** (starting with simplest: init, add, commit, status)
-5. **Integrity tools** (fsck, gc) — Verify migration correctness
-6. **Git adoption** (migrate) — Import existing repositories
-7. **Packfile** — Large-object support
-8. **Remaining CLI commands** — Full feature parity
-9. **Build system** (CMake) — Replace go build
-10. **Tests** — Full C test suite
-
----
-
-## Strict Migration Rules (Per AGENTS.md #8)
-
-1. ✅ Do not rewrite project blindly — audit first (completed)
-2. ✅ Do not delete Go code before C replacement verified
-3. ✅ Do not remove features to make migration easier
-4. ✅ Do not introduce unnecessary third-party dependencies
-5. ✅ Do not use Go as permanent backend or runtime
-6. ✅ Do not use C as wrapper around existing Go code
-7. ✅ Do not fabricate test results or build success
-8. ✅ Do not leave unfinished work undocumented
-9. ✅ Do not break existing repository data
-10. ✅ Do not introduce insecure memory or filesystem ops
-11. ✅ Do not make unsupported cross-platform claims
-12. ✅ Do not sacrifice correctness for superficial performance
-
----
-
-**Inventory completed**. Next: Begin Phase B — C Architecture Design, then Phase C — incremental migration of each component.
+**The Go-to-C migration remains paused.** No Phase B architecture design or Phase C implementation work is currently authorized or active. The Go code remains the production implementation. Reconsider C only when a measured performance or deployment requirement justifies a second implementation and a concrete parity/security maintenance plan is approved.
