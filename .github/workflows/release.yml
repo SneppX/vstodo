@@ -174,7 +174,8 @@ jobs:
           rm -f checksums.txt
           sha256sum -- * | sort -k2 > checksums.txt
           test -s checksums.txt
-          echo "Generated checksums for $(wc -l < checksums.txt) release assets."
+          sha256sum --check checksums.txt
+          echo "Generated and verified checksums for $(wc -l < checksums.txt) release assets."
 
       - name: Upload complete checksum manifest
         env:
