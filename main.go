@@ -36,7 +36,6 @@ func main() {
 		}
 	}
 
-
 	if cmd == "demo" {
 		if err := cmdDemo(args); err != nil {
 			fmt.Fprintf(os.Stderr, "vstodo: %v\n", err)
@@ -310,7 +309,6 @@ Plumbing:
 Run 'vstodo help <command>' for command-specific help.`)
 }
 
-
 func printCommandHelp(args []string) {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
 		printUsage()
@@ -360,6 +358,6 @@ func printCommandHelp(args []string) {
 		fmt.Println("Run 'vstodo help' for the full command list.")
 		return
 	}
-	fmt.Fprintf(os.Stderr, "vstodo: unknown help topic %q\\n", args[0])
+	fmt.Fprintf(os.Stderr, "vstodo: unknown help topic %q\n", args[0])
 	printUsage()
 }
