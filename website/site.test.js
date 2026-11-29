@@ -61,12 +61,7 @@ test("download page exposes supported desktop and Unix platform choices", () => 
 });
 
 
-test("download page documents the published npm package and updater", () => {
-  const html = fs.readFileSync(path.join(website, "download.html"), "utf8");
-  assert.match(html, /npm install -g vstodo/);
-  assert.match(html, /vstodo --update/);
-  assert.doesNotMatch(html, /publication is pending/i);
-});
+
 
 test("documentation explains global help, fsck and release updates", () => {
   const html = fs.readFileSync(path.join(website, "docs.html"), "utf8");

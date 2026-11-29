@@ -21,20 +21,6 @@ Download a verified installer or portable archive from the [latest release](http
 
 See [Windows installation](windows-Install-README.md), [Linux installation](linux-Install-README.md) and [macOS installation](macOS-Install-README.md) for platform-specific instructions.
 
-### npm installation
-
-Install the published cross-platform package globally:
-
-```sh
-npm install -g vstodo
-vstodo --help
-vstodo --version
-```
-
-The wrapper downloads the matching native executable on first use and verifies its SHA-256 checksum. It does not rely on npm lifecycle scripts, so npm install-script approval settings do not block native setup. Run `vstodo --update` to update an npm-managed installation.
-
-Verify downloaded assets using the SHA-256 entries in `checksums.txt`. Packages are not yet code-signed or notarized.
-
 ## Core capabilities
 
 - Repository initialization and Git repository adoption

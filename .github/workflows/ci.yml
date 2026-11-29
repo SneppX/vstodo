@@ -105,13 +105,9 @@ jobs:
         if: runner.os == 'Linux'
         run: go test -race -count=1 ./...
 
-  npm-installer:
-    name: Test npm installer (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  website:
+    name: Validate website and native download documentation
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -121,33 +117,8 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Test installer validation
-        working-directory: npm
-        run: node --test install.test.js
-
       - name: Validate website source and release download page
         run: node --test website/site.test.js
-
-      - name: Validate npm package contents
-        working-directory: npm
-        run: npm pack --dry-run --ignore-scripts
-
-      - name: Install the packed npm package against the current release
-        working-directory: npm
-        shell: bash
-        run: |
-          set -euo pipefail
-          latest_tag="$(curl --fail --silent --show-error https://api.github.com/repos/SneppX/vstodo/releases/latest | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).tag_name')"
-          export VSTODO_VERSION="${latest_tag#v}"
-          package_tarball="$(npm pack --ignore-scripts)"
-          npm install --global "./${package_tarball}" --ignore-scripts
-          smoke_dir="$(mktemp -d)"
-          (
-            cd "$smoke_dir"
-            vstodo --version
-            vstodo init
-            test -d .vstodo
-          )
 
   release-config:
     name: Validate release configuration and Linux packages

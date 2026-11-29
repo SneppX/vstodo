@@ -186,11 +186,3 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "$RELEASE_TAG" dist/checksums.txt --repo "$GITHUB_REPOSITORY" --clobber
-
-      - name: Dispatch npm publication after release assets are complete
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh workflow run npm-publish.yml --repo "$GITHUB_REPOSITORY" --ref main --field tag="$RELEASE_TAG"
-          echo "Dispatched npm publication for $RELEASE_TAG after checksum completion."

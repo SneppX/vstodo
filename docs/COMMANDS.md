@@ -39,9 +39,8 @@ Query the latest stable GitHub release and compare it with the installed version
 The default operation downloads the matching platform installer or package,
 verifies its SHA-256 digest against the release checksums.txt manifest, and
 starts the supported installer. Use --check to report availability without
-changing the installation. npm-managed installs update through npm; unsupported
-or unmanaged installations receive the official release URL instead of having
-an unknown executable overwritten.
+changing the installation. Unsupported or unmanaged installations receive the
+official release URL instead of having an unknown executable overwritten.
 
 ## Core commands
 
