@@ -24,6 +24,14 @@ func main() {
 		return
 	}
 
+	if cmd == "--update" || cmd == "update" {
+		if err := cmdUpdate(args); err != nil {
+			fmt.Fprintf(os.Stderr, "vstodo: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	// Help is a global CLI operation and must work outside a repository.
 	if cmd == "-h" || cmd == "--help" || cmd == "help" {
 		printCommandHelp(args)
@@ -263,6 +271,11 @@ func printUsage() {
 
 Usage: vstodo <command> [options] [args]
 
+Global commands:
+  --help, help [command]  Show general or command-specific help
+  --version               Show the installed version
+  --update [--check]      Check for and install a verified update
+
 Core commands:
   demo         Create a sample repository demonstrating VSTodo features
   clone        Clone a repository into a new directory
@@ -316,6 +329,7 @@ func printCommandHelp(args []string) {
 	}
 
 	help := map[string]string{
+		"update":      "Usage: vstodo --update [--check]\nCheck GitHub Releases and install a checksum-verified update.\n",
 		"init":        "Usage: vstodo init [path]\nInitialize a new VSTodo repository.\n",
 		"clone":       "Usage: vstodo clone <url> [directory]\nClone a remote VSTodo repository.\n",
 		"adopt":       "Usage: vstodo adopt [path]\nAdopt an existing Git repository without replacing .git.\n",
