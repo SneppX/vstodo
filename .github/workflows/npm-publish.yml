@@ -18,6 +18,8 @@ jobs:
     name: Verify and publish npm package
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -91,12 +93,12 @@ jobs:
           '
 
       - name: Publish with npm trusted publishing (OIDC)
-        if: ${{ secrets.NPM_TOKEN == '' }}
+        if: ${{ env.NPM_TOKEN == '' }}
         working-directory: npm
         run: npm publish --ignore-scripts --provenance --access public
 
       - name: Publish with scoped npm token (fallback)
-        if: ${{ secrets.NPM_TOKEN != '' }}
+        if: ${{ env.NPM_TOKEN != '' }}
         working-directory: npm
         run: npm publish --ignore-scripts --access public
         env:
