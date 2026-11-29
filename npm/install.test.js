@@ -9,6 +9,47 @@ const {
   checksumFor,
 } = require("./install");
 
+
+function makeZip(entries) {
+  const local = [], central = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name, "utf8");
+    const body = Buffer.from(entry.body || "x");
+    const header = Buffer.alloc(30);
+    header.writeUInt32LE(0x04034b50, 0);
+    header.writeUInt16LE(20, 4);
+    header.writeUInt16LE(0x800, 6);
+    header.writeUInt16LE(name.length, 26);
+    header.writeUInt32LE(body.length, 18);
+    header.writeUInt32LE(body.length, 22);
+    local.push(header, name, body);
+    const dir = Buffer.alloc(46);
+    dir.writeUInt32LE(0x02014b50, 0);
+    dir.writeUInt16LE((3 << 8) | 20, 4);
+    dir.writeUInt16LE(20, 6);
+    dir.writeUInt16LE(0x800, 8);
+    dir.writeUInt16LE(name.length, 28);
+    dir.writeUInt32LE(body.length, 20);
+    dir.writeUInt32LE(body.length, 24);
+    dir.writeUInt32LE(((entry.mode || 0o100755) * 0x10000) >>> 0, 38);
+    dir.writeUInt32LE(offset, 42);
+    central.push(dir, name);
+    offset += header.length + name.length + body.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, directory, end]);
+}
+
+const binaryName = process.platform === "win32" ? "vstodo.exe" : "vstodo";
+const allowed = new Set([binaryName, "vstodo-installer", "vstodo-installer.exe", "LICENSE", "README.md"]);
+
 test("accepts stable and prerelease versions", () => {
   assert.equal(validateReleaseVersion("1.2.3"), "1.2.3");
   assert.equal(validateReleaseVersion("1.2.3-rc.1"), "1.2.3-rc.1");
@@ -43,4 +84,21 @@ test("reads the exact archive checksum from a GoReleaser manifest", () => {
   const manifest = `${expected}  vstodo_0.2.0_linux_amd64.tar.gz\n${"b".repeat(64)}  checksums.txt\n`;
   assert.equal(checksumFor(manifest, "vstodo_0.2.0_linux_amd64.tar.gz"), expected);
   assert.throws(() => checksumFor(manifest, "vstodo_0.2.0_linux_arm64.tar.gz"), /No SHA-256 checksum/);
+});
+
+test("rejects traversal, absolute, nested, and unexpected archive paths", () => {
+  for (const name of ["../vstodo", "/vstodo", "C:\\\\vstodo.exe", "folder/vstodo", "folder\\\\vstodo", "evil.txt"]) {
+    assert.throws(() => validateArchiveName(name, allowed));
+  }
+});
+
+test("accepts a regular ZIP archive with the expected executable", () => {
+  const entries = [{ name: binaryName, body: "binary" }, { name: "LICENSE", body: "license" }];
+  assert.deepEqual(validateZipArchive(makeZip(entries), allowed), entries.map((entry) => entry.name));
+});
+
+test("rejects ZIP symlinks and duplicate entries", () => {
+  assert.throws(() => validateZipArchive(makeZip([{ name: binaryName, mode: 0o120777 }]), allowed), /non-regular file/);
+  assert.throws(() => validateZipArchive(makeZip([{ name: binaryName }, { name: binaryName }]), allowed), /duplicate/);
+  assert.throws(() => validateZipArchive(makeZip([{ name: "../" + binaryName }]), allowed), /Unsafe/);
 });
