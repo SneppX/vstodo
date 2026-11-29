@@ -20,12 +20,12 @@ vstodo-installer version
 
 ## Windows ARM64
 
-Choose either native installer:
+The release pipeline now builds native ARM64 installers:
 
 - **EXE setup:** `vstodo-setup-<version>-windows-arm64.exe` — interactive setup.
 - **MSI:** `vstodo-<version>-windows-arm64.msi` — native ARM64 Windows Installer package.
 
-Both install native ARM64 binaries, add VSTodo to the system PATH, and provide an uninstall entry. The `windows_arm64.zip` portable archive is also available if you prefer a manual installation.
+These assets will appear starting with the next release. For older release tags that do not contain them, use the `vstodo_<version>_windows_arm64.zip` portable archive: extract it and add the extracted directory to your user PATH.
 
 ## Verify downloads
 

@@ -4,9 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (e.g. v0.1.0)"
+        description: "Existing VSTodo release tag to publish (for example v0.2.0)"
         required: false
         default: ""
+        type: string
 
 permissions:
   contents: read
@@ -14,7 +15,9 @@ permissions:
 
 jobs:
   publish:
+    name: Verify and publish npm package
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,27 +27,71 @@ jobs:
         with:
           node-version: "22"
           registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
 
-      - name: Set version from tag
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' }}
+      - name: Install npm with trusted-publishing support
+        run: npm install --global npm@^11.5.1
+
+      - name: Resolve and validate release version
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          VERSION="${{ inputs.tag }}"
-          VERSION="${VERSION#v}"
-          cd npm
-          npm version "$VERSION" --no-git-tag-version || echo "VERSION already set to $VERSION"
+          set -euo pipefail
+          if [[ -n "$INPUT_TAG" ]]; then
+            if [[ ! "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+              echo "Invalid release tag: $INPUT_TAG"
+              exit 1
+            fi
+            VERSION="${INPUT_TAG#v}"
+            (cd npm && npm version "$VERSION" --no-git-tag-version --ignore-scripts)
+            RELEASE_TAG="$INPUT_TAG"
+          else
+            VERSION="$(node -p "require('./npm/package.json').version")"
+            RELEASE_TAG="v$VERSION"
+          fi
+          if [[ "$VERSION" == "0.0.0" ]]; then
+            echo "Refusing to publish the development version 0.0.0."
+            exit 1
+          fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
 
-      - name: Install dependencies
-        working-directory: npm
-        run: npm install --omit=dev
-
-      - name: Configure npm auth
+      - name: Test npm installer and package contents
         working-directory: npm
         run: |
-          echo "//registry.npmjs.org/:_authToken=$NODE_AUTH_TOKEN" > .npmrc
-      
-      - name: Publish to npm
+          node --test install.test.js
+          npm pack --dry-run --ignore-scripts
+
+      - name: Verify matching GitHub release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,assets > release.json
+          node -e '
+            const fs = require("node:fs");
+            const release = JSON.parse(fs.readFileSync("release.json", "utf8"));
+            const version = process.env.VERSION;
+            const expected = [
+              "checksums.txt",
+              "vstodo_" + version + "_windows_amd64.zip",
+              "vstodo_" + version + "_windows_arm64.zip",
+              "vstodo_" + version + "_darwin_amd64.tar.gz",
+              "vstodo_" + version + "_darwin_arm64.tar.gz",
+              "vstodo_" + version + "_linux_amd64.tar.gz",
+              "vstodo_" + version + "_linux_arm64.tar.gz"
+            ];
+            const names = new Set(release.assets.map(asset => asset.name));
+            const missing = expected.filter(name => !names.has(name));
+            if (release.tagName !== process.env.RELEASE_TAG || missing.length) {
+              throw new Error("Release mismatch or missing assets: " + missing.join(", "));
+            }
+          '
+
+      - name: Publish package without running lifecycle scripts
         working-directory: npm
-        run: npm publish --access public
+        run: npm publish --ignore-scripts --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
