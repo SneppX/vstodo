@@ -54,10 +54,10 @@ function formatBytes(value) {
 function assetNames(version, platform, arch) {
   if (platform === "windows") {
     const assets = [{ name: `vstodo_${version}_windows_${arch}.zip`, label: "Portable ZIP", detail: "Extract and run without an installer." }];
-    if (arch === "amd64") {
+    if (arch === "amd64" || arch === "arm64") {
       assets.unshift(
-        { name: `vstodo-setup-${version}-windows-amd64.exe`, label: "Windows setup (.exe)", detail: "Interactive setup wizard." },
-        { name: `vstodo-${version}-windows-amd64.msi`, label: "Windows Installer (.msi)", detail: "Standard MSI package." }
+        { name: `vstodo-setup-${version}-windows-${arch}.exe`, label: "Windows setup (.exe)", detail: "Native " + arch.toUpperCase() + " interactive setup wizard." },
+        { name: `vstodo-${version}-windows-${arch}.msi`, label: "Windows Installer (.msi)", detail: "Native " + arch.toUpperCase() + " MSI package." }
       );
     }
     return assets;
