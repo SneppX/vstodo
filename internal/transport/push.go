@@ -19,6 +19,9 @@ func (t *HTTPTransport) PushPack(ctx context.Context, remoteURL, token string, o
 	if len(pack) == 0 {
 		return errors.New("remote: cannot push an empty pack")
 	}
+	if len(pack) > maxRemotePackSize {
+		return errors.New("remote: pack exceeds 1 GiB safety limit")
+	}
 	if !validPushBranchRef(refName) {
 		return fmt.Errorf("remote: invalid branch ref %q", refName)
 	}
@@ -29,27 +32,20 @@ func (t *HTTPTransport) PushPack(ctx context.Context, remoteURL, token string, o
 	u.Path = strings.TrimRight(u.Path, "/") + "/git-receive-pack"
 
 	command := oldID.Hex() + " " + newID.Hex() + " " + refName + "\x00report-status side-band-64k agent=vstodo/0.1 ofs-delta\n"
-	var requestBody bytes.Buffer
-	if _, err := fmt.Fprintf(&requestBody, "%04x%s", len(command)+4, command); err != nil {
-		return err
-	}
-	requestBody.WriteString("0000")
-	requestBody.Write(pack)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(requestBody.Bytes()))
+	prefix := []byte(fmt.Sprintf("%04x%s0000", len(command)+4, command))
+	body := io.MultiReader(bytes.NewReader(prefix), bytes.NewReader(pack))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), body)
 	if err != nil {
 		return fmt.Errorf("remote: create push request: %w", err)
 	}
+	req.ContentLength = int64(len(prefix) + len(pack))
 	req.Header.Set("Content-Type", "application/x-git-receive-pack-request")
 	req.Header.Set("Accept", "application/x-git-receive-pack-result")
 	req.Header.Set("User-Agent", "vstodo/0.1")
 	if token != "" {
 		req.SetBasicAuth("x-access-token", token)
 	}
-	client := t.Client
-	if client == nil {
-		client = NewHTTPTransport().Client
-	}
+	client := t.clientForRequest(token)
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("remote: push pack: %w", err)
@@ -88,7 +84,8 @@ func validPushBranchRef(refName string) bool {
 }
 
 func parseReceivePackStatus(body io.Reader, refName string) error {
-	r := bufio.NewReader(body)
+	limited := &io.LimitedReader{R: body, N: maxReceiveStatusBytes + 1}
+	r := bufio.NewReader(limited)
 	unpackOK, refOK := false, false
 	for {
 		packet, err := readPktLine(r)
@@ -123,6 +120,9 @@ func parseReceivePackStatus(body io.Reader, refName string) error {
 		case strings.HasPrefix(line, "ng "):
 			return fmt.Errorf("remote: %s", line)
 		}
+	}
+	if limited.N == 0 {
+		return errors.New("remote: receive-pack status exceeds 8 MiB safety limit")
 	}
 	if !unpackOK {
 		return errors.New("remote: server did not confirm pack unpacking")
