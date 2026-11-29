@@ -118,7 +118,7 @@ func Compress(typ Type, data []byte) ([]byte, error) {
 
 // Decompress reverses Compress.
 func Decompress(blob []byte) ([]byte, error) {
-	return decompressWithLimit(blob, MaxObjectSize)
+	return decompressWithLimit(blob, MaxObjectSize+64)
 }
 
 func decompressWithLimit(blob []byte, maxSize int64) ([]byte, error) {
