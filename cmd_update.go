@@ -304,8 +304,7 @@ func downloadVerifiedVSTodoAsset(ctx context.Context, release githubRelease, ass
 }
 
 func checksumForVSTodoAsset(manifest, assetName string) (string, error) {
-	for _, line := range strings.Split(manifest, "
-") {
+	for _, line := range strings.Split(manifest, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 2 || strings.TrimPrefix(fields[1], "*") != assetName {
 			continue
