@@ -181,3 +181,72 @@ func TestReadPackResolvesRefDeltaWhoseBaseAppearsLater(t *testing.T) {
 		t.Fatalf("resolved target = %q, want %q", got.Data, targetData)
 	}
 }
+
+func TestReadPackResolvesOFSDeltaWhoseBaseIsAnUnresolvedRefDelta(t *testing.T) {
+	baseData := []byte("root object")
+	firstData := []byte("root object plus one")
+	secondData := []byte("root object plus one and two")
+	baseID := object.ComputeID(object.BlobType, baseData)
+
+	makeInsertDelta := func(base, target []byte) []byte {
+		var delta bytes.Buffer
+		writeVarInt(&delta, uint64(len(base)))
+		writeVarInt(&delta, uint64(len(target)))
+		for offset := 0; offset < len(target); {
+			chunkSize := len(target) - offset
+			if chunkSize > 127 {
+				chunkSize = 127
+			}
+			delta.WriteByte(byte(chunkSize))
+			delta.Write(target[offset : offset+chunkSize])
+			offset += chunkSize
+		}
+		return delta.Bytes()
+	}
+	firstDelta := makeInsertDelta(baseData, firstData)
+	secondDelta := makeInsertDelta(firstData, secondData)
+	firstCompressed, err := zlibCompress(firstDelta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondCompressed, err := zlibCompress(secondDelta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseCompressed, err := zlibCompress(baseData)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var body bytes.Buffer
+	body.WriteString("PACK")
+	if err := binary.Write(&body, binary.BigEndian, uint32(2)); err != nil {
+		t.Fatal(err)
+	}
+	if err := binary.Write(&body, binary.BigEndian, uint32(3)); err != nil {
+		t.Fatal(err)
+	}
+	firstOffset := uint64(body.Len())
+	body.Write(objHeader(ObjREFDelta, uint64(len(firstDelta))))
+	body.Write(baseID[:])
+	body.Write(firstCompressed)
+	secondOffset := uint64(body.Len())
+	body.Write(objHeader(ObjOFSDelta, uint64(len(secondDelta))))
+	body.Write(encodeOFSOffset(secondOffset - firstOffset))
+	body.Write(secondCompressed)
+	body.Write(objHeader(ObjBlob, uint64(len(baseData))))
+	body.Write(baseCompressed)
+
+	pack, err := ReadPack(sealTestPack(body.Bytes()))
+	if err != nil {
+		t.Fatalf("ReadPack failed to resolve OFS_DELTA based on an unresolved REF_DELTA: %v", err)
+	}
+	targetID := object.ComputeID(object.BlobType, secondData)
+	got, ok := pack.Lookup(targetID)
+	if !ok {
+		t.Fatalf("resolved pack is missing final delta object %s", targetID.Hex())
+	}
+	if !bytes.Equal(got.Data, secondData) {
+		t.Fatalf("resolved final object = %q, want %q", got.Data, secondData)
+	}
+}
