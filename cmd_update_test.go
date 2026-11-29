@@ -27,6 +27,15 @@ func TestCompareReleaseVersions(t *testing.T) {
 		{"0.3.0", "0.2.1", 1},
 		{"1.0.0-rc.1", "1.0.0", -1},
 		{"1.0.0", "1.0.0-rc.1", 1},
+		{"1.0.0-rc.2", "1.0.0-rc.10", -1},
+		{"1.0.0-alpha.10", "1.0.0-alpha.2", 1},
+		{"1.0.0-alpha", "1.0.0-alpha.1", -1},
+		{"1.0.0-alpha.1", "1.0.0-alpha.beta", -1},
+		{"1.0.0-beta", "1.0.0-beta.2", -1},
+		{"1.0.0-beta.2", "1.0.0-beta.11", -1},
+		{"1.0.0-rc.1", "1.0.0", -1},
+		{"1.0.0+build.1", "1.0.0+build.2", 0},
+		{"1.0.0-rc.999999999999999999999999", "1.0.0-rc.1000000000000000000000000", -1},
 	}
 	for _, test := range tests {
 		got, err := compareReleaseVersions(test.current, test.latest)
@@ -35,6 +44,19 @@ func TestCompareReleaseVersions(t *testing.T) {
 		}
 		if got != test.want {
 			t.Errorf("compareReleaseVersions(%q, %q) = %d, want %d", test.current, test.latest, got, test.want)
+		}
+	}
+}
+
+func TestCompareReleaseVersionsRejectsInvalidVersions(t *testing.T) {
+	invalid := []string{
+		"1.2", "1.2.3.4", "01.2.3", "1.02.3", "1.2.03",
+		"1.2.3-", "1.2.3-01", "1.2.3-alpha..1", "1.2.3+",
+		"1.2.3+build..2", "1.2.3+build+other", " 1.2.3", "1.2.3 ",
+	}
+	for _, version := range invalid {
+		if _, err := compareReleaseVersions("1.0.0", version); err == nil {
+			t.Errorf("compareReleaseVersions accepted invalid version %q", version)
 		}
 	}
 }

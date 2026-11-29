@@ -13,9 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -135,54 +133,139 @@ func fetchLatestVSTodoRelease(ctx context.Context) (githubRelease, error) {
 	return release, nil
 }
 
-func compareReleaseVersions(current, latest string) (int, error) {
-	parse := func(value string) ([3]int, string, error) {
-		var numbers [3]int
-		value = strings.TrimPrefix(strings.TrimSpace(value), "v")
-		value = strings.SplitN(value, "+", 2)[0]
-		core, prerelease, _ := strings.Cut(value, "-")
-		parts := strings.Split(core, ".")
-		if len(parts) != 3 {
-			return numbers, "", errors.New("expected semantic version X.Y.Z")
-		}
-		for i, part := range parts {
-			n, err := strconv.Atoi(part)
-			if err != nil || n < 0 {
-				return numbers, "", errors.New("invalid semantic version component")
-			}
-			numbers[i] = n
-		}
-		if prerelease != "" && !regexp.MustCompile(`^[0-9A-Za-z.-]+$`).MatchString(prerelease) {
-			return numbers, "", errors.New("invalid prerelease identifier")
-		}
-		return numbers, prerelease, nil
+type releaseVersion struct {
+	core       [3]string
+	prerelease []string
+}
+
+func parseReleaseVersion(value string) (releaseVersion, error) {
+	var parsed releaseVersion
+	if strings.HasPrefix(value, "v") {
+		value = value[1:]
 	}
-	a, aPre, err := parse(current)
+	if value == "" || strings.TrimSpace(value) != value {
+		return parsed, errors.New("invalid semantic version")
+	}
+
+	if before, build, found := strings.Cut(value, "+"); found {
+		if build == "" || strings.Contains(build, "+") || !validVersionIdentifiers(build, false) {
+			return parsed, errors.New("invalid build metadata")
+		}
+		value = before
+	}
+	core, prerelease, hasPrerelease := strings.Cut(value, "-")
+	if hasPrerelease {
+		if prerelease == "" || !validVersionIdentifiers(prerelease, true) {
+			return parsed, errors.New("invalid prerelease identifier")
+		}
+		parsed.prerelease = strings.Split(prerelease, ".")
+	}
+	parts := strings.Split(core, ".")
+	if len(parts) != 3 {
+		return parsed, errors.New("expected semantic version X.Y.Z")
+	}
+	for i, part := range parts {
+		if part == "" || !allASCIIDigits(part) || (len(part) > 1 && part[0] == '0') {
+			return parsed, errors.New("invalid semantic version component")
+		}
+		parsed.core[i] = part
+	}
+	return parsed, nil
+}
+
+func validVersionIdentifiers(value string, prerelease bool) bool {
+	for _, identifier := range strings.Split(value, ".") {
+		if identifier == "" {
+			return false
+		}
+		numeric := true
+		for i := 0; i < len(identifier); i++ {
+			c := identifier[i]
+			if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-') {
+				return false
+			}
+			if c < '0' || c > '9' {
+				numeric = false
+			}
+		}
+		if prerelease && numeric && len(identifier) > 1 && identifier[0] == '0' {
+			return false
+		}
+	}
+	return true
+}
+
+func allASCIIDigits(value string) bool {
+	for i := 0; i < len(value); i++ {
+		if value[i] < '0' || value[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func compareNumericIdentifiers(a, b string) int {
+	if len(a) < len(b) {
+		return -1
+	}
+	if len(a) > len(b) {
+		return 1
+	}
+	return strings.Compare(a, b)
+}
+
+func compareReleaseVersions(current, latest string) (int, error) {
+	a, err := parseReleaseVersion(current)
 	if err != nil {
 		return 0, fmt.Errorf("invalid current version: %w", err)
 	}
-	b, bPre, err := parse(latest)
+	b, err := parseReleaseVersion(latest)
 	if err != nil {
 		return 0, fmt.Errorf("invalid latest version: %w", err)
 	}
-	for i := range a {
-		if a[i] < b[i] {
-			return -1, nil
-		}
-		if a[i] > b[i] {
-			return 1, nil
+	for i := range a.core {
+		if comparison := compareNumericIdentifiers(a.core[i], b.core[i]); comparison != 0 {
+			return comparison, nil
 		}
 	}
-	if aPre == bPre {
+	if len(a.prerelease) == 0 && len(b.prerelease) == 0 {
 		return 0, nil
 	}
-	if aPre == "" {
+	if len(a.prerelease) == 0 {
 		return 1, nil
 	}
-	if bPre == "" {
+	if len(b.prerelease) == 0 {
 		return -1, nil
 	}
-	return strings.Compare(aPre, bPre), nil
+	limit := len(a.prerelease)
+	if len(b.prerelease) < limit {
+		limit = len(b.prerelease)
+	}
+	for i := 0; i < limit; i++ {
+		left, right := a.prerelease[i], b.prerelease[i]
+		leftNumeric, rightNumeric := allASCIIDigits(left), allASCIIDigits(right)
+		switch {
+		case leftNumeric && rightNumeric:
+			if comparison := compareNumericIdentifiers(left, right); comparison != 0 {
+				return comparison, nil
+			}
+		case leftNumeric:
+			return -1, nil
+		case rightNumeric:
+			return 1, nil
+		default:
+			if comparison := strings.Compare(left, right); comparison != 0 {
+				return comparison, nil
+			}
+		}
+	}
+	if len(a.prerelease) < len(b.prerelease) {
+		return -1, nil
+	}
+	if len(a.prerelease) > len(b.prerelease) {
+		return 1, nil
+	}
+	return 0, nil
 }
 
 func selectVSTodoUpdateAsset(tag string) (string, string, error) {
