@@ -84,10 +84,18 @@ application wraps this store in `storage.PackStore`, which also reads validated
 Git packfiles through their v2 indexes and persists received packs under
 `.vstodo/objects/pack`. Newly created objects remain loose; HTTP fetch validates
 and publishes an incoming pack and index before advancing remote-tracking refs.
-The pack reader currently decodes a complete pack to resolve objects and deltas,
-so large packs can require substantial temporary memory. Pack repacking,
-expiration, alternates, and bounded-memory random-access lookup are not
-implemented.
+Loose object payloads are limited to 256 MiB; compressed loose-object reads
+are bounded and symlinked object files or object-prefix directories are
+rejected. Pack files are limited to 1 GiB and pack indexes to 64 MiB. Index
+parsing verifies that the fan-out table exactly matches the sorted object IDs,
+and every discovered index must have a matching regular pack file.
+
+The pack reader also caps object count, individual decoded object size, and
+aggregate decoded data. It resolves OFS_DELTA and REF_DELTA dependencies with
+a work queue, avoiding repeated full-pack scans when bases appear later in the
+pack. It still decodes a complete pack to resolve objects and deltas, so large
+packs can require substantial temporary memory. Pack repacking, expiration,
+alternates, and bounded-memory random-access lookup are not implemented.
 
 ## Object type details
 
