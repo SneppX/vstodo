@@ -368,10 +368,15 @@ func validateVSTodoDownloadURL(address string) error {
 	}
 	host := strings.ToLower(parsed.Hostname())
 	if parsed.Scheme != "https" || parsed.User != nil ||
-		(host != "github.com" && !strings.HasSuffix(host, ".githubusercontent.com")) {
+		(parsed.Port() != "" && parsed.Port() != "443") {
 		return fmt.Errorf("refusing untrusted release URL %q", parsed.Host)
 	}
-	return nil
+	switch host {
+	case "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com":
+		return nil
+	default:
+		return fmt.Errorf("refusing untrusted release URL %q", parsed.Host)
+	}
 }
 
 func launchVSTodoUpdate(path, method string) error {

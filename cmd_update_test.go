@@ -53,3 +53,25 @@ func TestChecksumForVSTodoAsset(t *testing.T) {
 		t.Fatal("checksumForVSTodoAsset accepted a missing asset")
 	}
 }
+
+func TestValidateVSTodoDownloadURL(t *testing.T) {
+	tests := []struct {
+		address string
+		wantErr bool
+	}{
+		{"https://github.com/SneppX/vstodo/releases/download/v1.2.3/checksums.txt", false},
+		{"https://release-assets.githubusercontent.com/github-production-release-asset/file", false},
+		{"https://objects.githubusercontent.com/github-production/file", false},
+		{"https://evil.githubusercontent.com/file", true},
+		{"https://github.com.evil.example/file", true},
+		{"http://github.com/SneppX/vstodo/file", true},
+		{"https://user:pass@github.com/SneppX/vstodo/file", true},
+		{"https://github.com:8443/SneppX/vstodo/file", true},
+	}
+	for _, test := range tests {
+		err := validateVSTodoDownloadURL(test.address)
+		if (err != nil) != test.wantErr {
+			t.Errorf("validateVSTodoDownloadURL(%q) error = %v, wantErr %v", test.address, err, test.wantErr)
+		}
+	}
+}
