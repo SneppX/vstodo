@@ -115,3 +115,9 @@ test("rejects ZIP archives that declare excessive expanded size", () => {
   archive.writeUInt32LE(256 * 1024 * 1024 + 1, central + 24);
   assert.throws(() => validateZipArchive(archive, allowed), /expands beyond/);
 });
+
+
+test("npm installation does not depend on lifecycle scripts", () => {
+  const packageJson = require("./package.json");
+  assert.equal(packageJson.scripts, undefined);
+});

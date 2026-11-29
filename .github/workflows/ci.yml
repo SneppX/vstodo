@@ -137,11 +137,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm pack --ignore-scripts
-          npm install --global ./vstodo-0.2.0.tgz --foreground-scripts
+          latest_tag="$(curl --fail --silent --show-error https://api.github.com/repos/SneppX/vstodo/releases/latest | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).tag_name')"
+          export VSTODO_VERSION="\${latest_tag#v}"
+          package_tarball="$(npm pack --ignore-scripts)"
+          npm install --global "./\${package_tarball}" --ignore-scripts
           smoke_dir="$(mktemp -d)"
           (
             cd "$smoke_dir"
+            vstodo --version
+            vstodo --help
             vstodo init
             test -d .vstodo
           )
