@@ -83,7 +83,10 @@ test("accepts HTTPS GitHub release and CDN URLs only", () => {
 
 test("reads the exact archive checksum from a GoReleaser manifest", () => {
   const expected = "a".repeat(64);
-  const manifest = `${expected}  vstodo_0.2.0_linux_amd64.tar.gz\n${"b".repeat(64)}  checksums.txt\n`;
+  const manifest = [
+    expected + "  vstodo_0.2.0_linux_amd64.tar.gz",
+    "b".repeat(64) + "  checksums.txt",
+  ].join(String.fromCharCode(10));
   assert.equal(checksumFor(manifest, "vstodo_0.2.0_linux_amd64.tar.gz"), expected);
   assert.throws(() => checksumFor(manifest, "vstodo_0.2.0_linux_arm64.tar.gz"), /No SHA-256 checksum/);
 });
