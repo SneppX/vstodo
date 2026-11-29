@@ -46,10 +46,7 @@ func (t *HTTPTransport) PushPack(ctx context.Context, remoteURL, token string, o
 	if token != "" {
 		req.SetBasicAuth("x-access-token", token)
 	}
-	client := t.Client
-	if client == nil {
-		client = NewHTTPTransport().Client
-	}
+	client := t.clientForRequest(token)
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("remote: push pack: %w", err)

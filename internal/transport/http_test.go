@@ -279,3 +279,48 @@ func TestValidateRemoteURLProtectsAuthenticationTokens(t *testing.T) {
 		t.Errorf("unauthenticated HTTP remote unexpectedly failed: %v", err)
 	}
 }
+
+
+func TestHTTPTransportPushRejectsHTTPSDowngradeRedirect(t *testing.T) {
+	var targetHits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetHits.Add(1)
+		w.Header().Set("Content-Type", "application/x-git-receive-pack-result")
+		_, _ = io.WriteString(w, packetLine("unpack ok\\n")+packetLine("ok refs/heads/main\\n")+"0000")
+	}))
+	defer target.Close()
+
+	source := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if user, pass, ok := r.BasicAuth(); !ok || user != "x-access-token" || pass != "secret-token" {
+			t.Fatalf("unexpected source authentication: %q %q %v", user, pass, ok)
+		}
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	}))
+	defer source.Close()
+
+	oldID, err := sha1.FromHex("1111111111111111111111111111111111111111")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newID, err := sha1.FromHex("2222222222222222222222222222222222222222")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	transport := &HTTPTransport{Client: source.Client()}
+	err = transport.PushPack(
+		context.Background(),
+		source.URL,
+		"secret-token",
+		oldID,
+		newID,
+		"refs/heads/main",
+		[]byte("PACK test"),
+	)
+	if err == nil || !strings.Contains(err.Error(), "HTTPS-to-HTTP redirect") {
+		t.Fatalf("expected HTTPS downgrade redirect rejection, got %v", err)
+	}
+	if got := targetHits.Load(); got != 0 {
+		t.Fatalf("HTTP downgrade target received %d requests", got)
+	}
+}
