@@ -138,9 +138,9 @@ jobs:
         run: |
           set -euo pipefail
           latest_tag="$(curl --fail --silent --show-error https://api.github.com/repos/SneppX/vstodo/releases/latest | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).tag_name')"
-          export VSTODO_VERSION="\${latest_tag#v}"
+          export VSTODO_VERSION="${latest_tag#v}"
           package_tarball="$(npm pack --ignore-scripts)"
-          npm install --global "./\${package_tarball}" --ignore-scripts
+          npm install --global "./${package_tarball}" --ignore-scripts
           smoke_dir="$(mktemp -d)"
           (
             cd "$smoke_dir"
