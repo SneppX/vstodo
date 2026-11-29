@@ -21,6 +21,17 @@ Download a verified installer or portable archive from the [latest release](http
 
 See [Windows installation](windows-Install-README.md), [Linux installation](linux-Install-README.md) and [macOS installation](macOS-Install-README.md) for platform-specific instructions.
 
+### npm installation
+
+A cross-platform npm wrapper is implemented and tested in CI. Its first public npm publication is still pending publisher authentication. Once published, the global installation command will be:
+
+```sh
+npm install -g vstodo
+vstodo --help
+```
+
+Until the package appears on npm, use the official GitHub release downloads above.
+
 Verify downloaded assets using the SHA-256 entries in `checksums.txt`. Packages are not yet code-signed or notarized.
 
 ## Core capabilities
