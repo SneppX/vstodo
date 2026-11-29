@@ -132,6 +132,15 @@ jobs:
         working-directory: npm
         run: npm pack --dry-run --ignore-scripts
 
+      - name: Install the packed npm package against the current release
+        working-directory: npm
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm pack --ignore-scripts
+          npm install --global ./vstodo-0.2.0.tgz --foreground-scripts
+          vstodo --help
+
   release-config:
     name: Validate release configuration and Linux packages
     runs-on: ubuntu-latest
