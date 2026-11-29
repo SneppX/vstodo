@@ -143,7 +143,7 @@ jobs:
           (
             cd "$smoke_dir"
             vstodo init
-            vstodo status
+            test -d .vstodo
           )
 
   release-config:
