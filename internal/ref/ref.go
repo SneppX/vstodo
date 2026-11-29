@@ -57,6 +57,28 @@ func (s *Store) refPath(refName string) (string, error) {
 	if err := validateRefName(refName); err != nil {
 		return "", err
 	}
+	rootInfo, err := os.Lstat(s.GitDir)
+	if err != nil {
+		return "", fmt.Errorf("ref: inspect repository metadata directory: %w", err)
+	}
+	if !rootInfo.IsDir() || rootInfo.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("ref: repository metadata path is not a real directory")
+	}
+	parts := strings.Split(refName, "/")
+	parent := s.GitDir
+	for _, component := range parts[:len(parts)-1] {
+		parent = filepath.Join(parent, component)
+		info, err := os.Lstat(parent)
+		if errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			return "", fmt.Errorf("ref: inspect reference directory %s: %w", parent, err)
+		}
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("ref: refusing unsafe reference directory %s", parent)
+		}
+	}
 	return filepath.Join(s.GitDir, filepath.FromSlash(refName)), nil
 }
 
