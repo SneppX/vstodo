@@ -9,7 +9,7 @@ import (
 func TestShellPathQuotingPreventsExpansion(t *testing.T) {
 	path := "/tmp/VSTodo $HOME; `touch compromised'"
 	posix := quotePOSIXShell(path)
-	want := "'/tmp/VSTodo $HOME; `touch compromised'\\''"
+	want := "'/tmp/VSTodo $HOME; `touch compromised'\\'''"
 	if posix != want {
 		t.Fatalf("unexpected POSIX shell quoting: %s", posix)
 	}
