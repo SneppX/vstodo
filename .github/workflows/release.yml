@@ -10,30 +10,30 @@ env:
   RELEASE_TAG: ${{ github.ref_name }}
 
 permissions:
-  actions: write
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   goreleaser:
+    permissions:
+      contents: write
     if: github.ref_type == 'tag'
     name: Build binaries and Linux packages
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6
         with:
           distribution: goreleaser
           version: "~> v2"
@@ -42,6 +42,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   windows-installers:
+    permissions:
+      contents: write
     if: github.ref_type == 'tag'
     name: Build Windows ${{ matrix.arch }} EXE and MSI installers
     needs: goreleaser
@@ -56,7 +58,7 @@ jobs:
             wix_platform: arm64
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.ref }}
 
@@ -103,6 +105,8 @@ jobs:
           gh release upload "$RELEASE_TAG" "dist/vstodo-${VERSION}-windows-${{ matrix.arch }}.msi" "dist/vstodo-setup-${VERSION}-windows-${{ matrix.arch }}.exe" --repo "$GITHUB_REPOSITORY" --clobber
 
   macos-installers:
+    permissions:
+      contents: write
     if: github.ref_type == 'tag'
     name: Build macOS PKG and DMG installers
     needs: goreleaser
@@ -113,7 +117,7 @@ jobs:
         arch: [amd64, arm64]
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.ref }}
 
@@ -158,7 +162,6 @@ jobs:
       - macos-installers
     runs-on: ubuntu-latest
     permissions:
-      actions: write
       contents: write
       id-token: write
       attestations: write

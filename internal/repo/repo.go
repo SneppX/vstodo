@@ -21,15 +21,44 @@ type Repository struct {
 	GitDir string // .vstodo directory path
 }
 
-// Find walks up from start looking for a .vstodo directory.
-func Find(start string) (*Repository, error) {
-	dir := func() string {
-		if d := os.Getenv(EnvOverride); d != "" {
-			return d
-		}
-		return DefaultDir
-	}()
+// metadataDirName returns a safe single-component metadata directory name.
+// VSTODO_DIR is a name, not an arbitrary path: allowing separators or dot
+// components would let repository discovery and initialization escape Root.
+func metadataDirName() (string, error) {
+	dir := os.Getenv(EnvOverride)
+	if dir == "" {
+		return DefaultDir, nil
+	}
+	if dir == "." || dir == ".." ||
+		filepath.IsAbs(dir) || filepath.VolumeName(dir) != "" ||
+		filepath.Clean(dir) != dir || strings.ContainsAny(dir, "/\\:") {
+		return "", fmt.Errorf("repo: %s must be a single directory name, got %q", EnvOverride, dir)
+	}
+	return dir, nil
+}
 
+// ensureRealDirectory creates path if absent and rejects symlinks and
+// non-directory entries. Callers must validate each parent component first.
+func ensureRealDirectory(path string) error {
+	if err := os.Mkdir(path, 0o755); err != nil && !os.IsExist(err) {
+		return err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("repo: refusing unsafe metadata directory %s", path)
+	}
+	return nil
+}
+
+// Find walks up from start looking for a VSTodo metadata directory.
+func Find(start string) (*Repository, error) {
+	dir, err := metadataDirName()
+	if err != nil {
+		return nil, err
+	}
 	cur, err := filepath.Abs(start)
 	if err != nil {
 		return nil, err
@@ -37,10 +66,18 @@ func Find(start string) (*Repository, error) {
 
 	for {
 		candidate := filepath.Join(cur, dir)
-		info, err := os.Stat(candidate)
-		if err == nil && info.IsDir() {
-			return &Repository{Root: cur, GitDir: candidate}, nil
+		info, statErr := os.Lstat(candidate)
+		if statErr == nil {
+			if info.Mode()&os.ModeSymlink != 0 {
+				return nil, fmt.Errorf("repo: refusing symlinked metadata directory %s", candidate)
+			}
+			if info.IsDir() {
+				return &Repository{Root: cur, GitDir: candidate}, nil
+			}
+		} else if !os.IsNotExist(statErr) {
+			return nil, fmt.Errorf("repo: inspect metadata directory %s: %w", candidate, statErr)
 		}
+
 		parent := filepath.Dir(cur)
 		if parent == cur {
 			break
@@ -52,13 +89,10 @@ func Find(start string) (*Repository, error) {
 
 // Init creates a new empty repository at root.
 func Init(root string) (*Repository, error) {
-	dir := func() string {
-		if d := os.Getenv(EnvOverride); d != "" {
-			return d
-		}
-		return DefaultDir
-	}()
-
+	dir, err := metadataDirName()
+	if err != nil {
+		return nil, err
+	}
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -67,15 +101,23 @@ func Init(root string) (*Repository, error) {
 		return nil, err
 	}
 	gitDir := filepath.Join(abs, dir)
-	if err := os.MkdirAll(gitDir, 0o755); err != nil {
+	if err := ensureRealDirectory(gitDir); err != nil {
 		return nil, err
 	}
+
+	// Create each metadata directory component separately so a pre-existing
+	// symlink such as refs -> an external directory is never traversed.
 	for _, sub := range []string{"objects", "refs/heads", "refs/tags"} {
-		if err := os.MkdirAll(filepath.Join(gitDir, sub), 0o755); err != nil {
-			return nil, err
+		current := gitDir
+		for _, component := range strings.Split(sub, string(filepath.Separator)) {
+			current = filepath.Join(current, component)
+			if err := ensureRealDirectory(current); err != nil {
+				return nil, err
+			}
 		}
 	}
-	// HEAD points to refs/heads/main
+
+	// HEAD points to refs/heads/main.
 	if err := os.WriteFile(filepath.Join(gitDir, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
 		return nil, err
 	}
