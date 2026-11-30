@@ -123,6 +123,26 @@ jobs:
           VSTODO_TEST_SIGSTORE: "1"
         run: go test ./internal/releaseverify -run TestVerifyBundleFixture -count=1
 
+  dependency-security:
+    name: Verify modules and scan known Go vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify dependency checksums
+        run: go mod verify
+
+      - name: Scan reachable code for known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
   website:
     name: Validate website and native download documentation
     runs-on: ubuntu-latest
