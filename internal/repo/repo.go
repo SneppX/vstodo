@@ -28,11 +28,14 @@ func metadataDirName() (string, error) {
 	if dir == "" {
 		return DefaultDir, nil
 	}
-	if dir == "." || dir == ".." || filepath.IsAbs(dir) ||
-		filepath.VolumeName(dir) != "" || strings.ContainsAny(dir, "\\:") ||
-		filepath.ToSlash(filepath.Clean(filepath.FromSlash(dir))) != dir {
+	normalized := filepath.ToSlash(dir)
+	cleaned := filepath.ToSlash(filepath.Clean(dir))
+	if normalized == "." || normalized == ".." || filepath.IsAbs(dir) ||
+		filepath.VolumeName(dir) != "" || strings.ContainsAny(normalized, "\\\\:") ||
+		cleaned != normalized {
 		return "", fmt.Errorf("repo: %s must be a clean repository-relative path, got %q", EnvOverride, dir)
 	}
+	dir = normalized
 	for _, component := range strings.Split(dir, "/") {
 		if component == "" || component == "." || component == ".." {
 			return "", fmt.Errorf("repo: %s contains an unsafe path component in %q", EnvOverride, dir)
@@ -84,11 +87,6 @@ func Find(start string) (*Repository, error) {
 	if err != nil {
 		return nil, err
 	}
-	cur, err = filepath.EvalSymlinks(cur)
-	if err != nil {
-		return nil, err
-	}
-
 	for {
 		candidate, found, inspectErr := ensureDirectoryPath(cur, dir, false)
 		if inspectErr != nil {
@@ -117,10 +115,6 @@ func Init(root string) (*Repository, error) {
 		return nil, err
 	}
 	if err := os.MkdirAll(abs, 0o755); err != nil {
-		return nil, err
-	}
-	abs, err = filepath.EvalSymlinks(abs)
-	if err != nil {
 		return nil, err
 	}
 	gitDir, _, err := ensureDirectoryPath(abs, dir, true)
