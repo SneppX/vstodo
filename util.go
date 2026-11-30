@@ -119,6 +119,9 @@ func walkFiles(root string) ([]string, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
+		if d.Type()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("walk: symbolic links are not supported yet: %s", rel)
+		}
 		if d.IsDir() {
 			if rel == "." {
 				return nil
@@ -142,6 +145,13 @@ func walkFiles(root string) ([]string, error) {
 		}
 		if isIgnored(patterns, rel, false) {
 			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("walk: unsupported non-regular file: %s", rel)
 		}
 		out = append(out, rel)
 		return nil
