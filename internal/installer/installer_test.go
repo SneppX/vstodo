@@ -190,3 +190,33 @@ func TestVerifyAndUninstallRejectSymlinkedBinDirectory(t *testing.T) {
 		t.Fatalf("outside binary was changed or removed: data=%q err=%v", data, err)
 	}
 }
+
+
+func TestUninstallRefusesToRemoveModifiedInstalledFiles(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "VSTodo")
+	source := filepath.Join(t.TempDir(), "vstodo-source")
+	installerSource := filepath.Join(t.TempDir(), "installer-source")
+	if err := os.WriteFile(source, []byte("trusted binary"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(installerSource, []byte("trusted installer"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install(Options{Root: root, Source: source, InstallerSource: installerSource, Version: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	paths, err := ResolvePaths(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(paths.Binary, []byte("user replacement"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Uninstall(root); err == nil {
+		t.Fatal("Uninstall() removed a binary whose contents no longer match the manifest")
+	}
+	data, err := os.ReadFile(paths.Binary)
+	if err != nil || string(data) != "user replacement" {
+		t.Fatalf("modified user file was removed or changed: data=%q err=%v", data, err)
+	}
+}
