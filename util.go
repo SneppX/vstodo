@@ -296,6 +296,23 @@ func worktreePath(a *app.App, rel string) (string, error) {
 	if err != nil || resolved == ".." || strings.HasPrefix(resolved, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("working-tree path escapes repository: %q", rel)
 	}
+	// Existing parent components must be real directories. In particular, do
+	// not let an explicit add/read path traverse a symlink outside the worktree.
+	parts := strings.Split(filepath.ToSlash(clean), "/")
+	current := root
+	for _, component := range parts[:len(parts)-1] {
+		current = filepath.Join(current, filepath.FromSlash(component))
+		info, statErr := os.Lstat(current)
+		if os.IsNotExist(statErr) {
+			break
+		}
+		if statErr != nil {
+			return "", statErr
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			return "", fmt.Errorf("refusing unsafe working-tree parent %s", current)
+		}
+	}
 	return full, nil
 }
 
