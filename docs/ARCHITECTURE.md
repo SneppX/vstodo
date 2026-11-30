@@ -1,6 +1,6 @@
 # Architecture
 
-`vstodo` is an independently implemented version-control system written in Go. It does not copy or reverse-engineer Git's source code. It uses Git-compatible object serialization and a subset of Git smart-HTTP for interoperability. It is a small, self-contained project with no external dependencies. The library lives under `internal/` and the command-line interface lives in package `main` at the repository root.
+`vstodo` is an independently implemented version-control system written in Go. It does not copy or reverse-engineer Git's source code. It uses Git-compatible object serialization and a subset of Git smart-HTTP for interoperability. The core is implemented in Go with a deliberately small runtime surface. Release provenance verification uses the Sigstore Go library; the complete dependency graph is pinned in `go.mod` and `go.sum`. The library lives under `internal/` and the command-line interface lives in package `main` at the repository root.
 
 ## Design goals
 
@@ -131,6 +131,25 @@ converted to DIRC format on the next save. Index writes use an exclusive
 sibling `.lock` file and atomic publication. Each loaded index retains its
 original bytes; a save rejects a stale snapshot rather than overwriting another
 process's newer staging state.
+
+## Working-tree symlink policy
+
+VSTodo does not yet encode symbolic links as Git tree entries with mode
+`120000`. Until that object/index behavior is implemented:
+
+- Worktree traversal records a symlink itself and never descends into a
+  symlinked directory target.
+- `add` rejects symlink paths and non-regular files instead of staging the
+  target's contents.
+- `status` reports a tracked regular-file path replaced by a symlink as
+  modified; untracked symlinks remain untracked.
+- Path resolution rejects existing symlinked parent components to prevent
+  explicit paths from escaping the worktree.
+
+This is a deliberate safety boundary, not full Git symlink interoperability.
+Repositories that depend on symlink round-tripping should continue using Git
+until VSTodo implements the symlink tree mode and corresponding checkout,
+index, and transport semantics.
 
 ## Refs
 
