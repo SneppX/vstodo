@@ -89,7 +89,6 @@ func TestWalkFilesRespectsVSTodoIgnore(t *testing.T) {
 	}
 }
 
-
 func TestWalkFilesRejectsSymbolicLinks(t *testing.T) {
 	root := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "outside.txt")
