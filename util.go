@@ -120,7 +120,9 @@ func walkFiles(root string) ([]string, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.Type()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("walk: symbolic links are not supported yet: %s", rel)
+			// Report the link itself, never recurse through or read its target.
+			out = append(out, rel)
+			return nil
 		}
 		if d.IsDir() {
 			if rel == "." {
