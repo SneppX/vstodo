@@ -57,6 +57,15 @@ These attestations verify the release workflow identity and build provenance. Th
 - A native VSTodo installer CLI for user-scoped install, upgrade, repair, verification and uninstall
 - Global help, repository integrity checks, and Sigstore-verified release updates with SHA-256 asset validation
 
+## Working-tree symlink support
+
+VSTodo does not yet stage symbolic links as Git-compatible symlink entries. The
+current safety policy is to list links without traversing their targets, reject
+symlink paths during staging, and report a tracked path replaced by a symlink as
+modified. Existing symlinked parent directories are rejected during path
+resolution. Do not rely on symlink round-tripping until native symlink object
+and index-mode support is implemented.
+
 ## Adopt an existing Git repository
 
 Run `vstodo adopt` from an existing Git working tree to add VSTodo alongside Git. Adoption imports supported Git objects, refs and configuration while preserving the original Git repository. See the command documentation before adopting repositories with unusual layouts.
