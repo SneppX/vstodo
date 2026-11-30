@@ -191,7 +191,6 @@ func TestVerifyAndUninstallRejectSymlinkedBinDirectory(t *testing.T) {
 	}
 }
 
-
 func TestUninstallRefusesToRemoveModifiedInstalledFiles(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "VSTodo")
 	source := filepath.Join(t.TempDir(), "vstodo-source")
