@@ -105,6 +105,15 @@ func cmdStatus(a *app.App, args []string) error {
 		if err != nil {
 			return err
 		}
+		info, err := os.Lstat(fullPath)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			modified = append(modified, path)
+			seen[path] = true
+			continue
+		}
 		data, err := os.ReadFile(fullPath)
 		if err != nil {
 			return err
