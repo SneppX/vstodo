@@ -7,7 +7,7 @@ import (
 )
 
 func TestInitRejectsUnsafeMetadataDirectoryNames(t *testing.T) {
-	for _, value := range []string{"..", ".", "../outside", "/tmp/vstodo", `C:\\outside`, `nested\\metadata`} {
+	for _, value := range []string{"..", ".", "../outside", "/tmp/vstodo", `C:\\outside`} {
 		t.Run(value, func(t *testing.T) {
 			base := t.TempDir()
 			root := filepath.Join(base, "repo")
@@ -115,5 +115,25 @@ func TestInitRejectsSymlinkedNestedMetadataParent(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(outside, "vstodo")); !os.IsNotExist(err) {
 		t.Fatalf("Init wrote through metadata parent symlink: %v", err)
+	}
+}
+
+func TestInitAndFindSupportNativeNestedMetadataDirectory(t *testing.T) {
+	metadataDir := filepath.Join(".metadata", "vstodo")
+	t.Setenv(EnvOverride, metadataDir)
+	root := t.TempDir()
+	initialized, err := Init(root)
+	if err != nil {
+		t.Fatalf("Init rejected native nested metadata path %q: %v", metadataDir, err)
+	}
+	if want := filepath.Join(root, metadataDir); initialized.GitDir != want {
+		t.Fatalf("GitDir = %q, want %q", initialized.GitDir, want)
+	}
+	found, err := Find(root)
+	if err != nil {
+		t.Fatalf("Find failed for native nested metadata path: %v", err)
+	}
+	if found.GitDir != initialized.GitDir {
+		t.Fatalf("Find GitDir = %q, want %q", found.GitDir, initialized.GitDir)
 	}
 }
