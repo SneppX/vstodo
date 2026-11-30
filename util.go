@@ -311,8 +311,13 @@ func worktreePath(a *app.App, rel string) (string, error) {
 		if statErr != nil {
 			return "", statErr
 		}
-		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-			return "", fmt.Errorf("refusing unsafe working-tree parent %s", current)
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("refusing symlinked working-tree parent %s", current)
+		}
+		if !info.IsDir() {
+			// A file may legitimately be replaced by a directory during reset
+			// or checkout; it cannot be traversed as a parent yet.
+			break
 		}
 	}
 	return full, nil
