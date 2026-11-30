@@ -7,14 +7,18 @@ import (
 )
 
 func TestInitRejectsUnsafeMetadataDirectoryNames(t *testing.T) {
-	for _, value := range []string{"..", ".", "../outside", "/tmp/vstodo", `C:\outside`, `nested\metadata`} {
+	for _, value := range []string{"..", ".", "../outside", "/tmp/vstodo", `C:\\outside`, `nested\\metadata`} {
 		t.Run(value, func(t *testing.T) {
+			base := t.TempDir()
+			root := filepath.Join(base, "repo")
+			if err := os.Mkdir(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
 			t.Setenv(EnvOverride, value)
-			root := t.TempDir()
 			if _, err := Init(root); err == nil {
 				t.Fatalf("Init accepted unsafe %s=%q", EnvOverride, value)
 			}
-			if _, err := os.Stat(filepath.Join(root, "outside")); !os.IsNotExist(err) {
+			if _, err := os.Stat(filepath.Join(base, "outside")); !os.IsNotExist(err) {
 				t.Fatalf("unsafe metadata path was created: %v", err)
 			}
 		})
@@ -22,11 +26,16 @@ func TestInitRejectsUnsafeMetadataDirectoryNames(t *testing.T) {
 }
 
 func TestFindRejectsUnsafeMetadataDirectoryNames(t *testing.T) {
-	t.Setenv(EnvOverride, "../outside")
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "..", "outside"), 0o755); err != nil {
+	base := t.TempDir()
+	root := filepath.Join(base, "repo")
+	outside := filepath.Join(base, "outside")
+	if err := os.Mkdir(root, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(outside, DefaultDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(EnvOverride, "../outside")
 	if _, err := Find(root); err == nil {
 		t.Fatal("Find accepted a metadata directory outside the working tree")
 	}
