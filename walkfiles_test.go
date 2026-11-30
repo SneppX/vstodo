@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 
 	"vstodo/internal/repo"
@@ -89,22 +88,25 @@ func TestWalkFilesRespectsVSTodoIgnore(t *testing.T) {
 	}
 }
 
-func TestWalkFilesRejectsSymbolicLinks(t *testing.T) {
+func TestWalkFilesListsSymbolicLinksWithoutFollowingTargets(t *testing.T) {
 	root := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "outside.txt")
 	if err := os.WriteFile(outside, []byte("outside secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(root, "linked.txt")
-	if err := os.Symlink(outside, link); err != nil {
+	if err := os.Symlink(outside, filepath.Join(root, "linked.txt")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if _, err := walkFiles(root); err == nil || !strings.Contains(err.Error(), "symbolic links are not supported") {
-		t.Fatalf("walkFiles error = %v, want explicit symlink rejection", err)
+	files, err := walkFiles(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(files, []string{"linked.txt"}) {
+		t.Fatalf("walkFiles returned %v, want only the symlink entry", files)
 	}
 }
 
-func TestWalkFilesRejectsDirectorySymlinks(t *testing.T) {
+func TestWalkFilesListsDirectorySymlinksWithoutTraversingTargets(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
 	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("outside secret"), 0o600); err != nil {
@@ -113,7 +115,11 @@ func TestWalkFilesRejectsDirectorySymlinks(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(root, "linked-dir")); err != nil {
 		t.Skipf("directory symlinks unavailable: %v", err)
 	}
-	if _, err := walkFiles(root); err == nil || !strings.Contains(err.Error(), "symbolic links are not supported") {
-		t.Fatalf("walkFiles error = %v, want explicit directory symlink rejection", err)
+	files, err := walkFiles(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(files, []string{"linked-dir"}) {
+		t.Fatalf("walkFiles traversed a directory symlink: %v", files)
 	}
 }
