@@ -269,6 +269,9 @@ func Uninstall(root string) (Paths, error) {
 	if len(seen) != len(expected) {
 		return Paths{}, errors.New("refusing to uninstall an incomplete VSTodo manifest")
 	}
+	if _, err := Verify(root); err != nil {
+		return Paths{}, fmt.Errorf("refusing to uninstall an installation with modified or unsafe files: %w", err)
+	}
 	currentExecutable, executableErr := os.Executable()
 	if executableErr != nil {
 		return Paths{}, fmt.Errorf("resolve running installer executable: %w", executableErr)
