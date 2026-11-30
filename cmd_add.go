@@ -23,6 +23,13 @@ func cmdAdd(a *app.App, args []string) error {
 		if err != nil {
 			return err
 		}
+		info, err := os.Lstat(fullPath)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("add: symbolic links and non-regular files are not supported: %s", rel)
+		}
 		data, err := os.ReadFile(fullPath)
 		if err != nil {
 			return err
