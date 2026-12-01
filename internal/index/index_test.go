@@ -2,9 +2,12 @@ package index
 
 import (
 	"bytes"
+	"crypto/sha1"
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"vstodo/internal/object"
@@ -137,4 +140,106 @@ func TestIndexSaveRejectsStaleSnapshot(t *testing.T) {
 	if !loaded.Contains("first.txt") || loaded.Contains("second.txt") {
 		t.Fatalf("stale writer changed the index: entries = %v", loaded.Entries())
 	}
+}
+
+
+type indexFixtureEntry struct {
+	path string
+	mode uint32
+	flags uint16
+}
+
+func makeIndexFixture(entries ...indexFixtureEntry) []byte {
+	var buf bytes.Buffer
+	buf.WriteString(indexSignature)
+	_ = binary.Write(&buf, binary.BigEndian, indexVersion)
+	_ = binary.Write(&buf, binary.BigEndian, uint32(len(entries)))
+	for _, entry := range entries {
+		start := buf.Len()
+		fixed := make([]byte, fixedEntrySize)
+		binary.BigEndian.PutUint32(fixed[24:28], entry.mode)
+		buf.Write(fixed[:60])
+		flags := entry.flags
+		if flags == 0 {
+			n := len(entry.path)
+			if n > 0x0fff { n = 0x0fff }
+			flags = uint16(n)
+		}
+		_ = binary.Write(&buf, binary.BigEndian, flags)
+		buf.WriteString(entry.path)
+		buf.WriteByte(0)
+		padding := (8 - (buf.Len()-start)%8) % 8
+		buf.Write(make([]byte, padding)...)
+	}
+	sum := sha1.Sum(buf.Bytes())
+	buf.Write(sum[:])
+	return buf.Bytes()
+}
+
+func TestValidIndexPath(t *testing.T) {
+	tests := []struct { path string; want bool }{
+		{"file.txt", true}, {"src/main.go", true}, {"deep/nested/file", true},
+		{"", false}, {"/absolute", false}, {"../escape", false},
+		{"src/../escape", false}, {"./file", false}, {"src//file", false},
+		{"C:/Windows/file", false}, {"name\x00tail", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			if got := validIndexPath(tt.path); got != tt.want {
+				t.Fatalf("validIndexPath(%q) = %v, want %v", tt.path, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoadBinaryRejectsUnsafeAndDuplicatePaths(t *testing.T) {
+	tests := []struct { name string; entries []indexFixtureEntry }{
+		{"parent traversal", []indexFixtureEntry{{"../escape", 0100644, 0}}},
+		{"absolute path", []indexFixtureEntry{{"/etc/passwd", 0100644, 0}}},
+		{"empty component", []indexFixtureEntry{{"src//file", 0100644, 0}}},
+		{"duplicate path", []indexFixtureEntry{{"same", 0100644, 0}, {"same", 0100644, 0}}},
+		{"unsupported mode", []indexFixtureEntry{{"file", 040000, 0}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "index")
+			if err := os.WriteFile(path, makeIndexFixture(tt.entries...), 0o644); err != nil { t.Fatal(err) }
+			if err := NewIndex(path).Load(); err == nil { t.Fatal("Load accepted invalid index") }
+		})
+	}
+}
+
+func TestLoadBinaryRejectsInvalidFlags(t *testing.T) {
+	tests := []struct { name string; flags uint16 }{
+		{"extended flags", 0x4000 | 4},
+		{"conflict stage", 0x1000 | 4},
+		{"path length mismatch", 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "index")
+			data := makeIndexFixture(indexFixtureEntry{"file", 0100644, tt.flags})
+			if err := os.WriteFile(path, data, 0o644); err != nil { t.Fatal(err) }
+			if err := NewIndex(path).Load(); err == nil { t.Fatal("Load accepted invalid flags") }
+		})
+	}
+}
+
+func TestLoadBinaryAcceptsLongPathLengthSentinel(t *testing.T) {
+	longPath := strings.Repeat("a", 0x1000)
+	path := filepath.Join(t.TempDir(), "index")
+	if err := os.WriteFile(path, makeIndexFixture(indexFixtureEntry{longPath, 0100644, 0}), 0o644); err != nil { t.Fatal(err) }
+	loaded := NewIndex(path)
+	if err := loaded.Load(); err != nil { t.Fatalf("Load long path: %v", err) }
+	if !loaded.Contains(longPath) { t.Fatal("long path was not loaded") }
+}
+
+func TestLoadBinaryRejectsNonZeroEntryPadding(t *testing.T) {
+	data := makeIndexFixture(indexFixtureEntry{"a", 0100644, 0})
+	data[12+fixedEntrySize+2] = 1
+	sum := sha1.Sum(data[:len(data)-20])
+	copy(data[len(data)-20:], sum[:])
+	path := filepath.Join(t.TempDir(), "index")
+	if err := os.WriteFile(path, data, 0o644); err != nil { t.Fatal(err) }
+	if err := NewIndex(path).Load(); err == nil { t.Fatal("Load accepted non-zero entry padding") }
 }

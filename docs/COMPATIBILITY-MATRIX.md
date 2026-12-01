@@ -32,7 +32,7 @@ Status meanings:
 
 | Area | Status | Current boundary | Acceptance gate |
 |---|---|---|---|
-| Index v2 | Supported subset | DIRC v2, checksum, modes, extension framing | Git-generated and VSTodo-generated index round trips |
+| Index v2 | Supported subset | DIRC v2, checksum, supported file modes, path validation, duplicate rejection, stage/extended-flag checks, padding and extension framing | Git-generated and VSTodo-generated index round trips; long-path and malformed-entry corpus |
 | Index v3/v4 | Not implemented | No v3/v4 path compression support | Differential index fixtures and Git acceptance |
 | Conflict stages | Not implemented | Non-stage-zero entries rejected | Stage 1/2/3 lifecycle and merge-resolution parity |
 | Split/sparse index | Not implemented | No split or sparse index semantics | Git sparse-checkout and split-index interoperability |

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"vstodo/internal/lockfile"
 	"vstodo/internal/sha1"
@@ -71,6 +72,31 @@ func (idx *Index) Load() error {
 	return nil
 }
 
+func validIndexPath(path string) bool {
+	if path == "" || strings.HasPrefix(path, "/") || strings.IndexByte(path, 0) >= 0 {
+		return false
+	}
+	parts := strings.Split(path, "/")
+	for i, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+		if i == 0 && len(part) >= 2 && ((part[0] >= 'A' && part[0] <= 'Z') || (part[0] >= 'a' && part[0] <= 'z')) && part[1] == ':' {
+			return false
+		}
+	}
+	return true
+}
+
+func validIndexMode(mode uint32) bool {
+	switch mode {
+	case 0100644, 0100755, 0120000, 0160000:
+		return true
+	default:
+		return false
+	}
+}
+
 func (idx *Index) loadLegacyText(data []byte) error {
 	lines := bytes.Split(data, []byte("\n"))
 	for _, line := range lines {
@@ -87,6 +113,12 @@ func (idx *Index) loadLegacyText(data []byte) error {
 			continue
 		}
 		path := string(parts[1])
+		if !validIndexPath(path) {
+			return fmt.Errorf("index: invalid legacy path %q", path)
+		}
+		if _, exists := idx.entries[path]; exists {
+			return fmt.Errorf("index: duplicate path %q", path)
+		}
 		idx.entries[path] = id
 		idx.modes[path] = defaultMode
 	}
@@ -122,27 +154,45 @@ func (idx *Index) loadBinary(data []byte) error {
 		if flags&0x3000 != 0 {
 			return fmt.Errorf("index: conflict stages are not supported")
 		}
+		if flags&0x4000 != 0 {
+			return fmt.Errorf("index: extended entry flags require index version 3")
+		}
+		if mode == 0 {
+			mode = defaultMode
+		}
+		if !validIndexMode(mode) {
+			return fmt.Errorf("index: unsupported mode %06o in entry %d", mode, i)
+		}
 		cursor += fixedEntrySize
 		nameEnd := bytes.IndexByte(data[cursor:checksumOffset], 0)
 		if nameEnd < 0 {
 			return fmt.Errorf("index: unterminated path in entry %d", i)
 		}
 		path := string(data[cursor : cursor+nameEnd])
-		if path == "" {
-			return fmt.Errorf("index: empty path in entry %d", i)
+		if !validIndexPath(path) {
+			return fmt.Errorf("index: invalid path %q in entry %d", path, i)
+		}
+		encodedLength := int(flags & 0x0fff)
+		if encodedLength != min(len(path), 0x0fff) {
+			return fmt.Errorf("index: path length flag mismatch in entry %d", i)
+		}
+		if _, exists := idx.entries[path]; exists {
+			return fmt.Errorf("index: duplicate path %q", path)
 		}
 		idx.entries[path] = id
-		if mode == 0 {
-			mode = defaultMode
-		}
 		idx.modes[path] = mode
 		cursor += nameEnd + 1
 		entryLength := cursor - start
 		padding := (8 - entryLength%8) % 8
-		cursor += padding
-		if cursor > checksumOffset {
+		if cursor+padding > checksumOffset {
 			return fmt.Errorf("index: entry %d exceeds file boundary", i)
 		}
+		for _, value := range data[cursor : cursor+padding] {
+			if value != 0 {
+				return fmt.Errorf("index: non-zero padding in entry %d", i)
+			}
+		}
+		cursor += padding
 	}
 	// Version 2 optional extensions are safely ignored; mandatory extensions
 	// (lowercase signature) are rejected rather than silently misinterpreted.
@@ -167,6 +217,12 @@ func (idx *Index) loadBinary(data []byte) error {
 func (idx *Index) Save() error {
 	paths := make([]string, 0, len(idx.entries))
 	for path := range idx.entries {
+		if !validIndexPath(path) {
+			return fmt.Errorf("index: refusing to save invalid path %q", path)
+		}
+		if !validIndexMode(idx.Mode(path)) {
+			return fmt.Errorf("index: refusing to save unsupported mode %06o for %q", idx.Mode(path), path)
+		}
 		paths = append(paths, path)
 	}
 	sort.Strings(paths)
