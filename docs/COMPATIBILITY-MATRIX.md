@@ -46,7 +46,7 @@ Status meanings:
 | Area | Status | Current boundary | Acceptance gate |
 |---|---|---|---|
 | Loose refs and symbolic HEAD | Supported subset | Plain refs and symbolic resolution | Git ref fixture corpus |
-| Packed refs | Not implemented | No packed-refs read/write | Git pack-refs interoperability |
+| Packed refs | Partial | Read-only packed-refs parsing, peeled-tag metadata validation, loose-ref precedence; no packed-refs rewrite/prune | Git pack-refs read fixtures, loose overrides, deletion and repack lifecycle |
 | Reflogs | Not implemented | No reflog records or expiry | Reflog creation, recovery and expiry parity |
 | Ref transactions | Partial | Individual lock/CAS updates | Atomic multi-ref transaction tests |
 | Reftable | Not implemented | No reftable backend | Git reftable fixtures and migration tests |
