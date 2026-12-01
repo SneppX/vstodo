@@ -15,7 +15,7 @@ VSTodo is an independently implemented version-control system written in Go. It 
 
 | Area | Git | VSTodo today |
 |------|-----|--------------|
-| Implementation | Mature C and scripting codebase | Independent Go implementation; Go standard library only |
+| Implementation | Mature C and scripting codebase | Independent Go implementation; pinned Go module graph includes the Sigstore library used for release-provenance verification |
 | Index | Binary, versioned, checksummed index | Git DIRC v2; legacy VSTodo text index migration |
 | Local object storage | Loose objects, packfiles, alternates | Loose objects plus validated immutable pack/index files; no alternates |
 | Object hashing | SHA-1 and SHA-256 repository formats | SHA-1 only |
@@ -54,6 +54,18 @@ The local object database uses loose objects for newly created data and immutabl
 Garbage collection can inspect reachability and prune unreachable loose objects. It does not repack, expire, or delete objects from immutable packfiles. The index uses Git DIRC v2 with checksum validation and stale-snapshot protection. Refs remain loose text files; individual updates use exclusive lockfiles and compare-and-swap, but multi-ref transactions, reflogs, and packed-refs are not implemented.
 
 VSTodo does not yet support Git's SHA-256 repository format, submodules, object alternates, complete configuration scopes, or every linked-worktree behavior. Git repository adoption has its own documented layout limitations.
+
+## Compatibility policy
+
+Compatibility claims are feature-specific. A command existing in the CLI does
+not imply complete Git semantics. The maintained compatibility matrix records
+current support, limitations, and acceptance tests. A feature is considered
+compatible only when its documented behavior passes differential tests against
+an appropriate Git version on supported operating systems.
+
+Do not migrate an important repository based only on this summary. Preserve
+backups and validate the exact workflows, extensions, remotes, and repository
+formats used by that project.
 
 ## Summary
 
