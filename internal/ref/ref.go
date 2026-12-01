@@ -104,6 +104,15 @@ func (s *Store) readRef(refName string, seen map[string]bool, depth int) (sha1.D
 	info, err := os.Lstat(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
+			if strings.HasPrefix(refName, "refs/") {
+				packed, packedErr := readPackedRefs(s.GitDir)
+				if packedErr != nil {
+					return sha1.Zero, packedErr
+				}
+				if id, ok := packed[refName]; ok {
+					return id, nil
+				}
+			}
 			return sha1.Zero, fmt.Errorf("%w: %s", ErrNotFound, refName)
 		}
 		return sha1.Zero, err
@@ -229,6 +238,15 @@ func (s *Store) SetHead(target string) error {
 // ListRefs lists all refs under refs/heads and refs/tags.
 func (s *Store) ListRefs() (map[string]sha1.Digest, error) {
 	out := make(map[string]sha1.Digest)
+	packed, err := readPackedRefs(s.GitDir)
+	if err != nil {
+		return nil, err
+	}
+	for name, id := range packed {
+		if strings.HasPrefix(name, "refs/heads/") || strings.HasPrefix(name, "refs/tags/") {
+			out[name] = id
+		}
+	}
 	for _, ns := range []string{"refs/heads", "refs/tags"} {
 		root := filepath.Join(s.GitDir, ns)
 		if err := filepath.Walk(root, func(path string, info os.FileInfo, walkErr error) error {
@@ -259,7 +277,10 @@ func (s *Store) ListRefs() (map[string]sha1.Digest, error) {
 // ListAllRefs lists every regular reference under refs/, including remote-tracking
 // refs and namespaces such as notes. Lock files and symlinks are not references.
 func (s *Store) ListAllRefs() (map[string]sha1.Digest, error) {
-	out := make(map[string]sha1.Digest)
+	out, err := readPackedRefs(s.GitDir)
+	if err != nil {
+		return nil, err
+	}
 	root := filepath.Join(s.GitDir, "refs")
 	err := filepath.Walk(root, func(path string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
