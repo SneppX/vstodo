@@ -4,6 +4,9 @@
 
 ## Design goals
 
+- **Compatibility first**: preserve Git's documented on-disk and wire formats where interoperability is a goal, and verify behavior against real Git.
+- **Separate native features**: VSTodo-exclusive workflows must not silently alter Git-compatible object, index, ref, or transport semantics.
+
 - **Content-addressed storage**: every object is named by the SHA-1 of its
   content, exactly as Git does. This gives deduplication, integrity, and
   immutability for free.
@@ -182,6 +185,36 @@ and packfiles are compatible with Git's core object model. VSTodo currently
 uses SHA-1 object IDs. It does not yet implement Git's complete configuration,
 hooks, reflog, packed-refs, or every index extension and transport capability.
 Compatibility is substantial but is not yet complete.
+
+## Monorepo product boundaries
+
+The vstodo repository is the canonical home for the VSTodo product family while
+components share code and release processes. The existing Go engine and
+root-level CLI remain the production foundation. New components are added
+incrementally; this target layout is not a claim that every directory or
+product already exists.
+
+| Component | Responsibility | Initial location |
+|-----------|----------------|------------------|
+| Core engine | Repository, object, index, ref, pack and transport behavior | internal/ |
+| CLI | Stable command-line interface | Repository root and cmd/ |
+| Terminal | Interactive terminal UI (TUI), not a terminal emulator | terminal/ |
+| Git compatibility | Compatibility adapters and differential fixtures | compat/git/ and tests/interoperability/ |
+| SDK | Stable public APIs and language bindings | sdk/, only after API stabilization |
+| Desktop | Graphical client sharing core services | desktop/, when implementation begins |
+| Website and docs | Product site and engineering documentation | website/ and docs/ |
+
+The first terminal implementation is planned as a Go TUI connected to VSTodo
+services. Bubble Tea is the preferred framework candidate because it fits the
+current Go implementation and has a simple model-update-view architecture.
+It is not yet a runtime dependency. The TUI must call VSTodo application
+services rather than shelling out to Git or duplicating repository logic.
+
+Products that need independent deployment, permissions, scaling, or release
+cycles may later move to separate repositories under the SneppX organization:
+vstodo-server, vstodo-review, vstodo-actions, and vstodo-agent. Do not create
+those repositories until their service boundaries and operational requirements
+are real. Avoid premature microservices and duplicate core logic.
 
 ## Command families
 

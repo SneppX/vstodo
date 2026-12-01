@@ -63,17 +63,33 @@ The Pages workflow deploys the documentation site. The maintained website source
 
 ## Repository layout
 
+Current production paths:
+
 ```
-cmd/                  # standalone installer helper
-internal/             # production repository engine and supporting packages
-cmd_*.go              # CLI commands at the module root
-c/                    # incomplete C migration experiments; not release builds
-docs/                 # architecture, command, and engineering documentation
-website/              # maintained static website source
-installer/            # native Windows installer definitions
+cmd/                   # standalone installer helper
+cmd_*.go               # CLI commands at the module root
+internal/              # production repository engine and supporting packages
+c/                     # incomplete C experiments; not a supported build
+docs/                  # architecture, command, and engineering documentation
+website/               # maintained static website source
+installer/             # native Windows installer definitions
 benchmark/             # Go benchmarks
-.github/workflows/     # CI, native release, and Pages workflows
+.github/workflows/      # CI, native release, and Pages workflows
 ```
+
+Planned monorepo boundaries (introduced only when implementation exists):
+
+```
+terminal/              # interactive TUI connected to the Go engine
+compat/git/            # Git compatibility adapters and fixtures
+tests/interoperability/ # differential tests against real Git
+sdk/                   # stable public APIs and language bindings
+desktop/               # graphical client
+```
+
+Do not create empty placeholder directories. Keep the current root CLI and
+internal package paths stable while adding new components. See Architecture,
+Roadmap, Git compatibility matrix, and Terminal architecture.
 
 The Go implementation is the canonical production implementation. The C migration inventory is incomplete, is not built by CI, and must not be treated as a supported or production-ready implementation.
 
@@ -106,6 +122,9 @@ Release creation, tag creation, and upload of public release assets are privileg
 - `docs/ARCHITECTURE.md` — system architecture and storage design
 - `docs/INTERNALS.md` — object formats and storage details
 - `docs/COMMANDS.md` — command reference
-- `docs/COMPARISON.md` — current Git compatibility boundaries
+- `docs/COMPARISON.md` — current Git compatibility summary
+- `docs/COMPATIBILITY-MATRIX.md` — feature-by-feature compatibility status
+- `docs/ROADMAP.md` — phased product and engineering roadmap
+- `docs/TERMINAL-ARCHITECTURE.md` — planned interactive terminal architecture
 - `SECURITY.md` — vulnerability reporting policy
 - `examples/` — embedded VSTodo examples
