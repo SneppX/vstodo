@@ -13,9 +13,9 @@ func TestParsePackedRefs(t *testing.T) {
 	peeled := sha1.Digest{2}
 	second := sha1.Digest{3}
 	data := []byte("# pack-refs with: peeled fully-peeled sorted\n" +
-		first.Hex() + " refs/heads/main\n" +
+		second.Hex() + " refs/tags/v1.0.0\n" +
 		"^" + peeled.Hex() + "\n" +
-		second.Hex() + " refs/tags/v1.0.0\n")
+		first.Hex() + " refs/heads/main\n")
 	got, err := parsePackedRefs(data)
 	if err != nil {
 		t.Fatalf("parsePackedRefs: %v", err)
