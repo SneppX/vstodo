@@ -105,6 +105,14 @@ jobs:
         if: runner.os == 'Linux'
         run: go test -race -count=1 ./...
 
+      - name: Compile and test the standalone C SHA-1 core
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -Ic c/sha1_core.c c/testdata/sha1_core_test.c -o /tmp/vstodo-sha1-core-test
+          /tmp/vstodo-sha1-core-test
+
   release-verification:
     name: Verify Sigstore provenance verifier
     runs-on: ubuntu-latest
