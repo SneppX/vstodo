@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"vstodo/internal/lockfile"
@@ -321,20 +322,85 @@ func (s *Store) ListAllRefs() (map[string]sha1.Digest, error) {
 	return out, nil
 }
 
-// DeleteRef removes refName while holding its lock.
+// DeleteRef removes a loose and/or packed ref while holding the relevant
+// Git-style locks. The packed snapshot is rewritten before a loose override
+// is removed, so a failed loose removal cannot resurrect the packed value.
 func (s *Store) DeleteRef(refName string) error {
 	path, lock, err := s.acquireLock(refName)
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	if err := os.Remove(path); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("%w: %s", ErrNotFound, refName)
+
+	info, statErr := os.Lstat(path)
+	looseExists := statErr == nil
+	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+		return fmt.Errorf("ref: inspect %s: %w", refName, statErr)
+	}
+	if looseExists && !info.Mode().IsRegular() {
+		return fmt.Errorf("ref: refusing to delete non-regular reference %s", refName)
+	}
+
+	packedExists, err := s.deletePackedRef(refName)
+	if err != nil {
+		return err
+	}
+	if !looseExists && !packedExists {
+		return fmt.Errorf("%w: %s", ErrNotFound, refName)
+	}
+	if looseExists {
+		if err := os.Remove(path); err != nil {
+			return fmt.Errorf("ref: delete %s: %w", refName, err)
 		}
-		return fmt.Errorf("ref: delete %s: %w", refName, err)
 	}
 	return nil
+}
+
+// deletePackedRef removes a name from packed-refs under packed-refs.lock.
+// Rewriting without peeled metadata is valid: peeled lines are an optimization.
+func (s *Store) deletePackedRef(refName string) (bool, error) {
+	packedPath := filepath.Join(s.GitDir, "packed-refs")
+	info, err := os.Lstat(packedPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("ref: inspect packed-refs: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		return false, errors.New("ref: packed-refs is not a regular file")
+	}
+	packedLock, err := lockfile.Acquire(packedPath, 0o644)
+	if err != nil {
+		return false, fmt.Errorf("ref: lock packed-refs: %w", err)
+	}
+	defer packedLock.Close()
+
+	refs, err := readPackedRefs(s.GitDir)
+	if err != nil {
+		return false, err
+	}
+	if _, exists := refs[refName]; !exists {
+		return false, nil
+	}
+	delete(refs, refName)
+	names := make([]string, 0, len(refs))
+	for name := range refs {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var output strings.Builder
+	output.WriteString("# pack-refs with: sorted\n")
+	for _, name := range names {
+		output.WriteString(refs[name].Hex())
+		output.WriteByte(' ')
+		output.WriteString(name)
+		output.WriteByte('\n')
+	}
+	if err := packedLock.Commit([]byte(output.String())); err != nil {
+		return false, fmt.Errorf("ref: publish packed-refs: %w", err)
+	}
+	return true, nil
 }
 
 // CurrentBranch returns the short branch name HEAD points to, or "" if detached.
