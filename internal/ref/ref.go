@@ -184,6 +184,14 @@ func (s *Store) UpdateRef(refName string, expected *sha1.Digest, next sha1.Diges
 			return fmt.Errorf("ref: malformed %s", refName)
 		}
 		current = &digest
+	} else if errors.Is(err, os.ErrNotExist) && strings.HasPrefix(refName, "refs/") {
+		packed, packedErr := readPackedRefs(s.GitDir)
+		if packedErr != nil {
+			return packedErr
+		}
+		if digest, ok := packed[refName]; ok {
+			current = &digest
+		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -282,7 +290,7 @@ func (s *Store) ListAllRefs() (map[string]sha1.Digest, error) {
 		return nil, err
 	}
 	root := filepath.Join(s.GitDir, "refs")
-	err := filepath.Walk(root, func(path string, info os.FileInfo, walkErr error) error {
+	err = filepath.Walk(root, func(path string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
