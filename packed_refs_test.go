@@ -37,6 +37,8 @@ func TestParsePackedRefsRejectsMalformedInput(t *testing.T) {
 		{name: "duplicate ref", data: valid + " refs/heads/main\n" + valid + " refs/heads/main\n"},
 		{name: "orphan peeled ID", data: "^" + valid + "\n"},
 		{name: "invalid peeled ID", data: valid + " refs/tags/v1\n^bad\n"},
+		{name: "peeled branch", data: valid + " refs/heads/main\n^" + valid + "\n"},
+		{name: "peeled remote-tracking ref", data: valid + " refs/remotes/origin/main\n^" + valid + "\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

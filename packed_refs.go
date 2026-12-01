@@ -68,6 +68,9 @@ func parsePackedRefs(data []byte) (map[string]sha1.Digest, error) {
 			if previous == "" {
 				return nil, fmt.Errorf("ref: packed-refs line %d has an orphan peeled object ID", lineNumber+1)
 			}
+			if !strings.HasPrefix(previous, "refs/tags/") {
+				return nil, fmt.Errorf("ref: packed-refs line %d peels a non-tag reference %q", lineNumber+1, previous)
+			}
 			if _, err := sha1.FromHex(string(line[1:])); err != nil {
 				return nil, fmt.Errorf("ref: packed-refs line %d has an invalid peeled object ID: %w", lineNumber+1, err)
 			}
