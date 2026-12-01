@@ -122,7 +122,7 @@ encoded as:
 Fields:
 
 - `<mode>` — ASCII file mode, e.g. `100644` (regular file), `100755` (executable),
-  `040000` (directory), `120000` (symlink).
+  `40000` (directory), `120000` (symlink). Legacy VSTodo trees may contain `040000`, which the parser still accepts.
 - `<name>` — ASCII basename (no path separators).
 - `\0` — NUL separator.
 - `<20-byte raw SHA-1>` — the binary digest of the referenced object (blob or
@@ -141,7 +141,7 @@ Example tree payload (displayed conceptually):
 
 ```
 100644 foo.c\0<20 bytes>
-040000 sub\0<20 bytes>
+40000 sub\0<20 bytes>
 100755 run.sh\0<20 bytes>
 ```
 

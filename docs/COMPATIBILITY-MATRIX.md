@@ -22,6 +22,7 @@ Status meanings:
 | SHA-1 object IDs | Supported subset | Git object header hashing and 20-byte IDs | Differential object IDs for all object types and boundary sizes |
 | SHA-256 object format | Not implemented | No 32-byte object-ID repository format | Clone, read, write, fetch and push SHA-256 repositories against Git |
 | Loose objects | Supported subset | Blob/tree/commit/tag serialization and zlib storage | Git fsck and byte-level fixture corpus |
+| Tree serialization | Supported subset | Canonical directory mode 40000, Git base-name ordering; legacy 040000 remains readable | Git-generated tree fixtures, directory/file prefix collisions, malformed mode/name cases |
 | Packfiles | Partial | Pack and index v2; supported delta forms; full-pack decode | Random-access bounded-memory reads, malformed-input fuzzing, Git-generated corpus |
 | Multi-pack index and bitmaps | Not implemented | No MIDX or bitmap maintenance | Read/write interoperability and Git maintenance round trips |
 | Alternates | Not implemented | No object database alternates | Shared object lookup and safe lifecycle tests |

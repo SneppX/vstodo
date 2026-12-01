@@ -165,7 +165,7 @@ type Blob struct{ Data []byte }
 
 // TreeEntry is one entry in a tree object.
 type TreeEntry struct {
-	Mode string // e.g. "100644", "100755", "040000", "120000"
+	Mode string // e.g. "100644", "100755", "40000", "120000", "160000"
 	Name string
 	ID   sha1.Digest
 }
