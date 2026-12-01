@@ -55,7 +55,10 @@ func worktreeAdd(a *app.App, args []string) error {
 		return err
 	}
 
-	absPath := filepath.Join(a.Repo.Root, relPath)
+	absPath, err := resolveManagedWorktreePath(a, relPath)
+	if err != nil {
+		return fmt.Errorf("worktree add: %w", err)
+	}
 	if err := os.MkdirAll(absPath, 0o755); err != nil {
 		return err
 	}
@@ -134,6 +137,9 @@ func worktreeList(a *app.App) error {
 		if len(parts) != 2 {
 			continue
 		}
+		if len(parts[1]) < 7 {
+			return fmt.Errorf("worktree: malformed admin entry for %s", parts[0])
+		}
 		fmt.Printf("%s\t%s\n", parts[0], parts[1][:7])
 	}
 	return nil
@@ -144,7 +150,10 @@ func worktreeRemove(a *app.App, args []string) error {
 		return fmt.Errorf("usage: vstodo worktree remove <path>")
 	}
 	relPath := args[0]
-	absPath := filepath.Join(a.Repo.Root, relPath)
+	absPath, err := resolveManagedWorktreePath(a, relPath)
+	if err != nil {
+		return fmt.Errorf("worktree remove: %w", err)
+	}
 
 	wtAdmin := filepath.Join(a.Repo.GitDir, "worktrees", "worktrees-admin")
 	b, err := os.ReadFile(wtAdmin)
@@ -206,7 +215,10 @@ func worktreeLockState(a *app.App, args []string, lock bool) error {
 		return fmt.Errorf("usage: vstodo worktree lock|unlock <path>")
 	}
 	relPath := args[0]
-	lockedFile := filepath.Join(a.Repo.GitDir, "worktrees", relPath+".locked")
+	if _, err := resolveManagedWorktreePath(a, relPath); err != nil {
+		return fmt.Errorf("worktree lock: %w", err)
+	}
+	lockedFile := filepath.Join(a.Repo.GitDir, "worktrees", filepath.FromSlash(relPath)+".locked")
 	if lock {
 		if err := os.WriteFile(lockedFile, []byte("locked\n"), 0o644); err != nil {
 			return err
@@ -217,4 +229,46 @@ func worktreeLockState(a *app.App, args []string, lock bool) error {
 		fmt.Printf("Unlocked worktree %s\n", relPath)
 	}
 	return nil
+}
+
+
+// resolveManagedWorktreePath confines linked worktree paths to the primary
+// repository and rejects symlinked path components. This validation is shared
+// by add, remove, lock and unlock so metadata paths cannot escape the repo.
+func resolveManagedWorktreePath(a *app.App, relPath string) (string, error) {
+	if relPath == "" || filepath.IsAbs(relPath) || strings.ContainsRune(relPath, 0) {
+		return "", fmt.Errorf("invalid worktree path %q", relPath)
+	}
+	root, err := filepath.Abs(a.Repo.Root)
+	if err != nil {
+		return "", fmt.Errorf("resolve repository root: %w", err)
+	}
+	clean := filepath.Clean(filepath.FromSlash(relPath))
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("worktree path must name a child of the repository")
+	}
+	target := filepath.Join(root, clean)
+	relative, err := filepath.Rel(root, target)
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("worktree path escapes the repository")
+	}
+	current := root
+	parts := strings.Split(relative, string(filepath.Separator))
+	for i, part := range parts {
+		current = filepath.Join(current, part)
+		info, statErr := os.Lstat(current)
+		if os.IsNotExist(statErr) {
+			break
+		}
+		if statErr != nil {
+			return "", fmt.Errorf("inspect worktree path: %w", statErr)
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("worktree path contains symlink %q", current)
+		}
+		if i < len(parts)-1 && !info.IsDir() {
+			return "", fmt.Errorf("worktree path component %q is not a directory", current)
+		}
+	}
+	return target, nil
 }
