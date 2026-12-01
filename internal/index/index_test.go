@@ -142,8 +142,6 @@ func TestIndexSaveRejectsStaleSnapshot(t *testing.T) {
 	}
 }
 
-
-
 type indexFixtureEntry struct {
 	path  string
 	mode  uint32
