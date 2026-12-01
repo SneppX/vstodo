@@ -170,7 +170,7 @@ func makeIndexFixture(entries ...indexFixtureEntry) []byte {
 		buf.WriteString(entry.path)
 		buf.WriteByte(0)
 		padding := (8 - (buf.Len()-start)%8) % 8
-		buf.Write(make([]byte, padding)...)
+		buf.Write(make([]byte, padding))
 	}
 	sum := sha1.Sum(buf.Bytes())
 	buf.Write(sum[:])
