@@ -58,3 +58,29 @@ func TestListRefsMergesPackedAndLooseRefs(t *testing.T) {
 		t.Fatalf("packed and loose refs missing: %#v", refs)
 	}
 }
+
+func TestUpdateRefUsesPackedValueForCompareAndSwap(t *testing.T) {
+	gitDir := t.TempDir()
+	branchDir := filepath.Join(gitDir, "refs", "heads")
+	if err := os.MkdirAll(branchDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	current := sha1.Digest{5}
+	next := sha1.Digest{6}
+	if err := os.WriteFile(filepath.Join(gitDir, "packed-refs"), []byte(
+		current.Hex()+" refs/heads/main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	store := NewStore(gitDir)
+	if err := store.UpdateRef("refs/heads/main", &current, next); err != nil {
+		t.Fatalf("UpdateRef packed ref: %v", err)
+	}
+	got, err := store.ReadRef("refs/heads/main")
+	if err != nil {
+		t.Fatalf("ReadRef after update: %v", err)
+	}
+	if got != next {
+		t.Fatalf("updated ref = %s, want %s", got.Hex(), next.Hex())
+	}
+}
