@@ -86,7 +86,6 @@ func TestUpdateRefUsesPackedValueForCompareAndSwap(t *testing.T) {
 	}
 }
 
-
 func TestDeleteRefRemovesPackedReferenceAndPreservesOthers(t *testing.T) {
 	gitDir := t.TempDir()
 	keep := sha1.Digest{7}
