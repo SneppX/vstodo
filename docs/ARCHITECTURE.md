@@ -27,7 +27,7 @@ vstodo/                      # module root, package main (CLI)
 ├── main.go                  # CLI entry point and command dispatch
 ├── util.go                  # shared helpers used by commands
 ├── cmd_*.go                 # one file per command (init, add, commit, ...)
-├── go.mod                   # module vstodo, stdlib only
+├── go.mod                   # module metadata and pinned Sigstore dependency graph
 ├── README.md
 ├── docs/                    # project documentation
 ├── examples/                # standalone embedded-VCS example programs
