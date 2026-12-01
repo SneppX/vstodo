@@ -256,7 +256,6 @@ This section supersedes the historical distribution notes above.
 |-----------|----------------|
 | Go implementation | Canonical production implementation; actively maintained |
 | C implementation | Exploratory and incomplete; migration paused |
-| npm wrapper | Present in `npm/`; tested in CI; initial public npm publication is pending npm publisher authentication |
 | Website | Maintained in `website/` and deployed through GitHub Pages from `docs/` |
 | Native installers | Windows EXE/MSI and macOS PKG/DMG; platform archives are built by the release workflow |
 | Latest published GitHub Release | `v0.2.0` at the time this inventory was refreshed |
