@@ -141,7 +141,7 @@ Example tree payload (displayed conceptually):
 
 ```
 100644 foo.c\0<20 bytes>
-040000 sub\0<20 bytes>
+40000 sub\0<20 bytes>
 100755 run.sh\0<20 bytes>
 ```
 
