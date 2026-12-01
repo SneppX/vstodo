@@ -19,7 +19,10 @@ func TestDeletePackedOnlyRefDoesNotLeaveEmptyDirectories(t *testing.T) {
 	if err := store.DeleteRef("refs/heads/feature/deep"); err != nil {
 		t.Fatalf("DeleteRef: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(gitDir, "refs")); !os.IsNotExist(err) {
-		t.Fatalf("packed-only deletion left generated refs directories: %v", err)
+	if _, err := os.Stat(filepath.Join(gitDir, "refs", "heads")); !os.IsNotExist(err) {
+		t.Fatalf("packed-only deletion left generated namespace directories: %v", err)
+	}
+	if info, err := os.Stat(filepath.Join(gitDir, "refs")); err != nil || !info.IsDir() {
+		t.Fatalf("packed-only deletion removed or damaged refs root: %v", err)
 	}
 }
