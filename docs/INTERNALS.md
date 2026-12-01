@@ -122,7 +122,7 @@ encoded as:
 Fields:
 
 - `<mode>` — ASCII file mode, e.g. `100644` (regular file), `100755` (executable),
-  `040000` (directory), `120000` (symlink).
+  `40000` (directory), `120000` (symlink). Legacy VSTodo trees may contain `040000`, which the parser still accepts.
 - `<name>` — ASCII basename (no path separators).
 - `\0` — NUL separator.
 - `<20-byte raw SHA-1>` — the binary digest of the referenced object (blob or
