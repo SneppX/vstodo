@@ -195,7 +195,7 @@ func buildTreeFromIndex(a *app.App, entries map[string]sha1.Digest, prefix strin
 		if err != nil {
 			return sha1.Zero, err
 		}
-		te = append(te, tree.Entry{Mode: "040000", Name: sub, ID: subID})
+		te = append(te, tree.Entry{Mode: "40000", Name: sub, ID: subID})
 	}
 	t := &tree.Tree{Entries: te}
 	data := t.Marshal()
