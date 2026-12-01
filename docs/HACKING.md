@@ -4,28 +4,23 @@ This document explains how to build, test, extend, and contribute to VSTodo.
 
 ## Prerequisites
 
-- Go version declared in go.mod (currently Go 1.26.3).
-- Node.js 18 or later for npm-wrapper and website tests.
-- No third-party Go module dependencies. The Go implementation uses the standard library.
+- The Go toolchain version declared in `go.mod` (currently Go 1.26.11).
+- Node.js 24 or later for the static website tests.
+- A C compiler is not required: the files under `c/` are incomplete migration experiments and are not part of the supported build.
 
 ## Build
 
-Build the CLI and installer:
+Build the CLI and native installer helper:
 
 ```sh
 go build -o vstodo .
 go build -o vstodo-installer ./cmd/vstodo-installer
-```
-
-Build every Go package:
-
-```sh
 go build ./...
 ```
 
 ## Test and static checks
 
-Run the complete Go test suite, vet, and build:
+Run the complete test suite, static analysis, and build:
 
 ```sh
 go test -count=1 ./...
@@ -33,89 +28,84 @@ go vet ./...
 go build ./...
 ```
 
-Run the race detector on platforms where the Go race runtime is supported:
+Run the race detector on supported platforms:
 
 ```sh
 go test -race -count=1 ./...
 ```
 
-The repository contains unit and integration tests across the command, object, index, storage, packfile, transport, installer, and repository packages. Benchmarks are also available:
+Run benchmarks:
 
 ```sh
 go test -bench=. ./...
 ```
 
-The npm wrapper and static website use Node's built-in test runner; no test framework dependency is required:
+Validate the maintained static website:
 
 ```sh
-cd npm
-node --test install.test.js
-node --test ../website/site.test.js
-npm pack --dry-run --ignore-scripts
+node --test website/site.test.js
 ```
 
 ## Continuous integration
 
-The GitHub Actions CI workflow currently validates:
+The GitHub Actions workflows validate:
 
-- Go formatting, go vet, tests, and builds on Linux, Windows, and macOS.
+- Go formatting, vet, tests, and builds on Linux, Windows, and macOS.
 - The Go race detector on Linux.
-- Windows EXE/MSI installer builds and macOS PKG/DMG package builds.
+- Windows x64/ARM64 EXE and MSI installer builds.
+- macOS PKG and DMG installer builds.
+- Go module tidiness, dependency checksums, and reachable-code vulnerability scanning.
+- The Sigstore provenance verifier against a known-good fixture and tampered data.
+- Website source and native-download documentation.
 - GoReleaser configuration and Linux package snapshot generation.
-- npm installer validation and website source/deployment consistency on Linux, Windows, and macOS.
 
-The Pages deployment workflow publishes the static site from docs/. The maintained website source is in website/; CI checks that the deployed copy stays synchronized.
+The Pages workflow deploys the documentation site. The maintained website source lives in `website/`; the site test checks its release-download content.
 
 ## Repository layout
 
 ```
-cmd/                  # standalone installer command
-internal/             # repository engine and supporting packages
+cmd/                  # standalone installer helper
+internal/             # production repository engine and supporting packages
 cmd_*.go              # CLI commands at the module root
-c/                    # incomplete C implementation experiments; not release builds
-docs/                 # documentation and GitHub Pages deployment
-website/              # maintained website source
-npm/                  # optional npm wrapper around release binaries
+c/                    # incomplete C migration experiments; not release builds
+docs/                 # architecture, command, and engineering documentation
+website/              # maintained static website source
 installer/            # native Windows installer definitions
 benchmark/             # Go benchmarks
-.github/workflows/     # CI, release, Pages and npm publishing automation
+.github/workflows/     # CI, native release, and Pages workflows
 ```
 
-The Go implementation is the canonical production implementation. The C migration inventory is paused; C files are not built or tested as a supported VSTodo implementation.
+The Go implementation is the canonical production implementation. The C migration inventory is incomplete, is not built by CI, and must not be treated as a supported or production-ready implementation.
 
 ## Code conventions
 
 - Follow the conventions of the surrounding Go package.
-- Keep the Go implementation standard-library-only unless a concrete, reviewed requirement justifies a dependency.
+- Keep dependencies limited to concrete, reviewed requirements. The Sigstore Go library is currently required by release-provenance verification; its complete dependency graph is recorded in `go.mod` and `go.sum`.
 - Return errors instead of panicking in normal application paths.
-- Wrap errors with context and %w where appropriate.
-- Use path/filepath for filesystem paths.
+- Wrap errors with context and `%w` where appropriate.
+- Use `path/filepath` for filesystem paths.
 - Add regression tests for bug fixes and tests for new behavior.
-- Update documentation when command behavior, storage formats, compatibility, or security assumptions change.
+- Update command, architecture, security, and installation documentation when behavior or compatibility changes.
 
 ## Release workflows
 
-The release workflow builds binaries and native packages for an existing version tag. A separate workflow can create a version tag from a CI-verified release/vX.Y.Z branch that is already contained in main.
+The release workflow builds native binaries and platform packages from an existing version tag. Release assets are intended to be distributed as verified native downloads, with checksums and provenance verification.
 
-The npm publisher validates the matching GitHub Release, all required platform archives, the complete checksum manifest, installer tests, and package contents. The Release workflow dispatches npm publication only after every platform installer and checksum has been uploaded; the npm workflow can also be started manually with a release tag. This ordering prevents publication from racing ahead of release assets.
-
-For npm trusted publishing, configure GitHub Actions trusted-publisher entries for organization `SneppX`, repository `vstodo`, and the workflows `release.yml` and `npm-publish.yml`; allow direct `npm publish`. Both workflows grant `id-token: write`. Then set the GitHub repository variable `NPM_TRUSTED_PUBLISHING=true`. npm requires the package to exist before trusted publishing can be configured, so the initial public package creation needs an npm granular access token with package publish permission (and bypass-2FA enabled if required) stored as the repository secret `NPM_TOKEN`. After the first successful publication, configure both OIDC publishers, set the variable, and revoke the bootstrap token. The workflow safely defers publication if neither authentication method is configured.
-
-Release creation and npm publication are privileged distribution operations. Do not create a release tag, publish to npm, or upload release assets without explicit release authorization.
+Release creation, tag creation, and upload of public release assets are privileged distribution operations. Do not create a release tag, publish a release, or upload release assets without explicit release authorization. CI snapshot builds validate packaging but do not publish a release.
 
 ## Contributing
 
-1. Fork the repository and create a focused feature branch.
-2. Add implementation and regression tests.
+1. Create a focused branch from the current `main`.
+2. Make a narrowly scoped change and add regression tests.
 3. Run the relevant checks above.
-4. Update the command, architecture, security, or installation documentation when needed.
-5. Open a pull request describing the change, test evidence, and compatibility impact.
+4. Update documentation when command behavior, storage formats, or security assumptions change.
+5. Submit changes through the repository's authorized contribution workflow. For maintainer-owned changes, preserve history and require relevant CI checks to pass before updating `main`.
 
 ## Further reading
 
-- docs/ARCHITECTURE.md — system architecture and storage design
-- docs/INTERNALS.md — object formats and storage details
-- docs/COMMANDS.md — command reference
-- docs/COMPARISON.md — current Git compatibility boundaries
-- SECURITY.md — vulnerability reporting policy
-- examples/ — embedded VSTodo examples
+- `docs/ARCHITECTURE.md` — system architecture and storage design
+- `docs/INTERNALS.md` — object formats and storage details
+- `docs/COMMANDS.md` — command reference
+- `docs/COMPARISON.md` — current Git compatibility boundaries
+- `SECURITY.md` — vulnerability reporting policy
+- `examples/` — embedded VSTodo examples
