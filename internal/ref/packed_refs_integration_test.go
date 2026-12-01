@@ -95,33 +95,67 @@ func TestDeleteRefRemovesPackedReferenceAndPreservesOthers(t *testing.T) {
 		keep.Hex() + " refs/heads/keep\n" +
 		remove.Hex() + " refs/tags/remove\n" +
 		"^" + sha1.Digest{9}.Hex() + "\n"
-	if err := os.WriteFile(filepath.Join(gitDir, "packed-refs"), []byte(data), 0o644); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(gitDir, "packed-refs"), []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
 	store := NewStore(gitDir)
-	if err := store.DeleteRef("refs/tags/remove"); err != nil { t.Fatalf("DeleteRef packed ref: %v", err) }
-	if _, err := store.ReadRef("refs/tags/remove"); !errors.Is(err, ErrNotFound) { t.Fatalf("deleted packed ref still resolves: %v", err) }
+	if err := store.DeleteRef("refs/tags/remove"); err != nil {
+		t.Fatalf("DeleteRef packed ref: %v", err)
+	}
+	if _, err := store.ReadRef("refs/tags/remove"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted packed ref still resolves: %v", err)
+	}
 	got, err := store.ReadRef("refs/heads/keep")
-	if err != nil || got != keep { t.Fatalf("preserved packed ref = %v, %v", got, err) }
-	if _, err := os.Stat(filepath.Join(gitDir, "packed-refs.lock")); !os.IsNotExist(err) { t.Fatalf("packed-refs lock leaked: %v", err) }
+	if err != nil || got != keep {
+		t.Fatalf("preserved packed ref = %v, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(gitDir, "packed-refs.lock")); !os.IsNotExist(err) {
+		t.Fatalf("packed-refs lock leaked: %v", err)
+	}
 }
 
 func TestDeleteRefRemovesPackedAndLooseOverride(t *testing.T) {
 	gitDir := t.TempDir()
 	branchDir := filepath.Join(gitDir, "refs", "heads")
-	if err := os.MkdirAll(branchDir, 0o755); err != nil { t.Fatal(err) }
-	if err := os.WriteFile(filepath.Join(gitDir, "packed-refs"), []byte(sha1.Digest{1}.Hex()+" refs/heads/main\n"), 0o644); err != nil { t.Fatal(err) }
-	if err := os.WriteFile(filepath.Join(branchDir, "main"), []byte(sha1.Digest{2}.Hex()+"\n"), 0o644); err != nil { t.Fatal(err) }
-	if err := NewStore(gitDir).DeleteRef("refs/heads/main"); err != nil { t.Fatalf("DeleteRef loose override: %v", err) }
-	if _, err := NewStore(gitDir).ReadRef("refs/heads/main"); !errors.Is(err, ErrNotFound) { t.Fatalf("deleted loose override resurrected packed ref: %v", err) }
+	if err := os.MkdirAll(branchDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(gitDir, "packed-refs"), []byte(
+		sha1.Digest{1}.Hex()+" refs/heads/main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(branchDir, "main"), []byte(
+		sha1.Digest{2}.Hex()+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewStore(gitDir).DeleteRef("refs/heads/main"); err != nil {
+		t.Fatalf("DeleteRef loose override: %v", err)
+	}
+	if _, err := NewStore(gitDir).ReadRef("refs/heads/main"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted loose override resurrected packed ref: %v", err)
+	}
 }
 
 func TestDeleteRefMissingReturnsNotFound(t *testing.T) {
-	if err := NewStore(t.TempDir()).DeleteRef("refs/heads/missing"); !errors.Is(err, ErrNotFound) { t.Fatalf("DeleteRef missing = %v, want ErrNotFound", err) }
+	if err := NewStore(t.TempDir()).DeleteRef("refs/heads/missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("DeleteRef missing = %v, want ErrNotFound", err)
+	}
 }
 
 func TestDeleteRefHonorsPackedRefsLock(t *testing.T) {
 	gitDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(gitDir, "packed-refs"), []byte(sha1.Digest{1}.Hex()+" refs/heads/main\n"), 0o644); err != nil { t.Fatal(err) }
-	if err := os.WriteFile(filepath.Join(gitDir, "packed-refs.lock"), nil, 0o600); err != nil { t.Fatal(err) }
-	if err := NewStore(gitDir).DeleteRef("refs/heads/main"); err == nil { t.Fatal("DeleteRef ignored packed-refs.lock") }
-	if _, err := NewStore(gitDir).ReadRef("refs/heads/main"); err != nil { t.Fatalf("ref changed despite packed-refs lock: %v", err) }
+	if err := os.WriteFile(filepath.Join(gitDir, "packed-refs"), []byte(
+		sha1.Digest{1}.Hex()+" refs/heads/main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(gitDir, "packed-refs.lock"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewStore(gitDir).DeleteRef("refs/heads/main"); err == nil {
+		t.Fatal("DeleteRef ignored packed-refs.lock")
+	}
+	if _, err := NewStore(gitDir).ReadRef("refs/heads/main"); err != nil {
+		t.Fatalf("ref changed despite packed-refs lock: %v", err)
+	}
 }
