@@ -231,7 +231,6 @@ func worktreeLockState(a *app.App, args []string, lock bool) error {
 	return nil
 }
 
-
 // resolveManagedWorktreePath confines linked worktree paths to the primary
 // repository and rejects symlinked path components. This validation is shared
 // by add, remove, lock and unlock so metadata paths cannot escape the repo.
