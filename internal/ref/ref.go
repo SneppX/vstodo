@@ -330,10 +330,16 @@ func (s *Store) DeleteRef(refName string) error {
 	if err != nil {
 		return err
 	}
-	defer lock.Close()
+	var looseExists bool
+	defer func() {
+		_ = lock.Close()
+		if !looseExists {
+			_ = s.removeEmptyRefDirs(refName)
+		}
+	}()
 
 	info, statErr := os.Lstat(path)
-	looseExists := statErr == nil
+	looseExists = statErr == nil
 	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return fmt.Errorf("ref: inspect %s: %w", refName, statErr)
 	}
@@ -401,6 +407,27 @@ func (s *Store) deletePackedRef(refName string) (bool, error) {
 		return false, fmt.Errorf("ref: publish packed-refs: %w", err)
 	}
 	return true, nil
+}
+
+// removeEmptyRefDirs removes only empty directories created while locking a
+// packed-only ref. It never removes the refs root or non-empty directories.
+func (s *Store) removeEmptyRefDirs(refName string) error {
+	if !strings.HasPrefix(refName, "refs/") {
+		return nil
+	}
+	root := filepath.Join(s.GitDir, "refs")
+	parent := filepath.Dir(filepath.Join(s.GitDir, filepath.FromSlash(refName)))
+	for parent != root && parent != "." {
+		if err := os.Remove(parent); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				parent = filepath.Dir(parent)
+				continue
+			}
+			break
+		}
+		parent = filepath.Dir(parent)
+	}
+	return nil
 }
 
 // CurrentBranch returns the short branch name HEAD points to, or "" if detached.
