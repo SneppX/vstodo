@@ -165,7 +165,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          token="$(printf 'n%sp' 'm')"
+          token="$(printf '%s%s' 'np' 'm')"
           if git grep -ni "$token" -- .; then
             echo "Legacy package-manager references remain."
             exit 1
