@@ -35,11 +35,23 @@ Explain the problem, proposed solution, and expected benefits.
 ## Pull Requests
 Keep changes focused, explain your modifications, and ensure relevant tests pass.
 
+## Maintainer Release Process
+
+VSTodo releases are never published automatically when a tag is pushed. A maintainer must explicitly authorize each release:
+
+1. Confirm the release commit is on `main` and all required CI checks pass.
+2. Create and push an annotated semantic-version tag, such as `v1.2.3`.
+3. In GitHub Actions, open the **Release** workflow and select that exact tag as the workflow ref.
+4. Enter the same tag in `release_tag` and set `authorize_release` to `true`.
+5. Confirm the authorization job verifies the annotated tag and that its commit is reachable from `main` before any assets are published.
+
+Pushing a tag alone does not publish a release. Do not dispatch the workflow from a branch or authorize a tag that is not on `main`.
+
 ## Code of Conduct
 Be respectful, constructive, and professional.
 
 ## License
-By contributing, you agree that your contributions are provided under the project's MIT License.
+By contributing, you agree that your contributions are provided under the project's Apache License 2.0.
 
 ---
 Thank you for helping build VSTodo!
