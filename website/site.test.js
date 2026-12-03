@@ -77,7 +77,7 @@ test("project licensing is consistently Apache License 2.0", () => {
   assert.match(license, /Apache License[\s\S]*?Version 2\.0/);
   assert.match(readme, /Apache License 2\.0/);
   assert.match(contributing, /Apache License 2\.0/);
-  for (const file of ["index.html", "docs.html", "releases.html"]) {
+  for (const file of ["index.html", "docs.html", "download.html", "releases.html"]) {
     const html = fs.readFileSync(path.join(website, file), "utf8");
     assert.match(html, /Apache License 2\.0/);
     assert.doesNotMatch(html, /MIT licensed|MIT License|<strong>MIT<\/strong>/i);
