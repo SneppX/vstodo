@@ -74,13 +74,13 @@ test("project licensing is consistently Apache License 2.0", () => {
   const license = fs.readFileSync(path.join(root, "LICENSE"), "utf8");
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
   const contributing = fs.readFileSync(path.join(root, "CONTRIBUTING.md"), "utf8");
-  assert.match(license, /Apache License[\\s\\S]*?Version 2\\.0/);
-  assert.match(readme, /Apache License 2\\.0/);
-  assert.match(contributing, /Apache License 2\\.0/);
+  assert.match(license, /Apache License[\s\S]*?Version 2\.0/);
+  assert.match(readme, /Apache License 2\.0/);
+  assert.match(contributing, /Apache License 2\.0/);
   for (const file of ["index.html", "docs.html", "releases.html"]) {
     const html = fs.readFileSync(path.join(website, file), "utf8");
-    assert.match(html, /Apache License 2\\.0/);
-    assert.doesNotMatch(html, /MIT licensed|MIT License|<strong>MIT<\\/strong>/i);
+    assert.match(html, /Apache License 2\.0/);
+    assert.doesNotMatch(html, /MIT licensed|MIT License|<strong>MIT<\/strong>/i);
   }
 });
 
@@ -91,7 +91,6 @@ test("contributor guide documents the explicit maintainer release process", () =
   assert.match(contributing, /authorize_release/);
   assert.match(contributing, /Pushing a tag alone does not publish a release/);
 });
-
 test("native release requires explicit authorization and attests every asset", () => {
   const releaseWorkflow = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8");
   const automaticTagWorkflow = path.join(root, ".github", "workflows", "release-tag.yml");
