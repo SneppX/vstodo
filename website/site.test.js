@@ -70,18 +70,26 @@ test("documentation explains global help, fsck and release updates", () => {
   assert.match(html, /vstodo fsck/);
 });
 
-test("native release requires an explicit version tag and attests every asset", () => {
+test("native release requires explicit authorization and attests every asset", () => {
   const releaseWorkflow = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8");
   const automaticTagWorkflow = path.join(root, ".github", "workflows", "release-tag.yml");
-  assert.match(releaseWorkflow, /tags:/);
   assert.match(releaseWorkflow, /workflow_dispatch:/);
-  assert.equal((releaseWorkflow.match(/if: github\.ref_type == 'tag'/g) || []).length, 4);
+  assert.match(releaseWorkflow, /authorize_release:[\s\S]*?type: boolean[\s\S]*?default: false/);
+  assert.match(releaseWorkflow, /AUTHORIZE_RELEASE: \$\{\{ inputs\.authorize_release \}\}/);
+  assert.match(releaseWorkflow, /if \[\[ "\$AUTHORIZE_RELEASE" != "true" \]\]; then/);
+  assert.match(releaseWorkflow, /test "\$GITHUB_REF_TYPE" = "tag"/);
+  assert.match(releaseWorkflow, /test "\$RELEASE_TAG" = "\$GITHUB_REF_NAME"/);
+  assert.match(releaseWorkflow, /git cat-file -t "\$tag_object"/);
+  assert.match(releaseWorkflow, /git merge-base --is-ancestor/);
+  assert.doesNotMatch(releaseWorkflow, /^\s+tags:/m, "tag pushes must not publish automatically");
+  assert.match(releaseWorkflow, /needs: authorize-release/);
+  assert.match(releaseWorkflow, /needs\.authorize-release\.result == 'success'/);
   assert.match(releaseWorkflow, /actions\/attest@1e69f48acb82d1966a394da916b4c1698aa569d6/);
   assert.match(releaseWorkflow, /subject-path: dist\/\*/);
   assert.match(releaseWorkflow, /gh attestation verify/);
   assert.match(releaseWorkflow, /attestation\.sigstore\.json/);
   assert.equal(fs.existsSync(automaticTagWorkflow), false, "release tags must not be created automatically after ordinary CI");
-});
+});;;
 
 test("release checksum regeneration removes a previous attestation bundle", () => {
   const releaseWorkflow = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8");

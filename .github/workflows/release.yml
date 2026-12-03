@@ -1,24 +1,75 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing annotated release tag to publish (must point to a commit on main)"
+        required: true
+        type: string
+      authorize_release:
+        description: "Explicitly authorize publishing this release"
+        required: true
+        type: boolean
+        default: false
 
 env:
-  RELEASE_TAG: ${{ github.ref_name }}
+  RELEASE_TAG: ${{ inputs.release_tag }}
 
 permissions:
   contents: read
 
 jobs:
-  goreleaser:
+  authorize-release:
+    name: Require explicit release authorization
+    runs-on: ubuntu-latest
     permissions:
-      contents: write
-    if: github.ref_type == 'tag'
+      contents: read
+    steps:
+      - name: Check out the selected tag and repository history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate authorization, annotated tag, and main ancestry
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          AUTHORIZE_RELEASE: ${{ inputs.authorize_release }}
+        run: |
+          set -euo pipefail
+          if [[ "$AUTHORIZE_RELEASE" != "true" ]]; then
+            echo "Explicit release authorization is required."
+            exit 1
+          fi
+          test "$GITHUB_REF_TYPE" = "tag"
+          test "$RELEASE_TAG" = "$GITHUB_REF_NAME"
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Release tag must use SemVer 2.0 with a v prefix."
+            exit 1
+          fi
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          tag_object="refs/tags/$RELEASE_TAG"
+          if [[ "$(git cat-file -t "$tag_object")" != "tag" ]]; then
+            echo "Release tags must be annotated tags."
+            exit 1
+          fi
+          release_commit="$(git rev-parse "$tag_object^{commit}")"
+          if ! git merge-base --is-ancestor "$release_commit" origin/main; then
+            echo "Release tag does not point to a commit reachable from main."
+            exit 1
+          fi
+          printf 'Authorized release: %s (%s)\n' "$RELEASE_TAG" "$release_commit"
+
+  goreleaser:
+    needs: authorize-release
+    if: needs.authorize-release.result == 'success'
     name: Build binaries and Linux packages
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -42,11 +93,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   windows-installers:
-    permissions:
-      contents: write
-    if: github.ref_type == 'tag'
+    needs:
+      - authorize-release
+      - goreleaser
+    if: needs.authorize-release.result == 'success' && needs.goreleaser.result == 'success'
     name: Build Windows ${{ matrix.arch }} EXE and MSI installers
-    needs: goreleaser
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -56,6 +107,8 @@ jobs:
             wix_platform: x64
           - arch: arm64
             wix_platform: arm64
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -105,16 +158,18 @@ jobs:
           gh release upload "$RELEASE_TAG" "dist/vstodo-${VERSION}-windows-${{ matrix.arch }}.msi" "dist/vstodo-setup-${VERSION}-windows-${{ matrix.arch }}.exe" --repo "$GITHUB_REPOSITORY" --clobber
 
   macos-installers:
-    permissions:
-      contents: write
-    if: github.ref_type == 'tag'
+    needs:
+      - authorize-release
+      - goreleaser
+    if: needs.authorize-release.result == 'success' && needs.goreleaser.result == 'success'
     name: Build macOS PKG and DMG installers
-    needs: goreleaser
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
         arch: [amd64, arm64]
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -138,6 +193,7 @@ jobs:
           ARCH="${{ matrix.arch }}"
           tar -xzf "dist/vstodo_${VERSION}_darwin_${ARCH}.tar.gz" -C dist
           test -x dist/vstodo
+          test -x dist/vstodo-installer
           mkdir -p "stage/bin" "dist/dmg/VSTodo"
           install -m 0755 dist/vstodo stage/bin/vstodo
           install -m 0755 dist/vstodo-installer stage/bin/vstodo-installer
@@ -155,11 +211,12 @@ jobs:
           gh release upload "$RELEASE_TAG" "dist/vstodo-${VERSION}-macos-${{ matrix.arch }}.pkg" "dist/vstodo-${VERSION}-macos-${{ matrix.arch }}.dmg" --repo "$GITHUB_REPOSITORY" --clobber
 
   release-checksums:
-    if: github.ref_type == 'tag'
-    name: Generate checksums for every release asset
     needs:
+      - authorize-release
       - windows-installers
       - macos-installers
+    if: needs.authorize-release.result == 'success' && needs.windows-installers.result == 'success' && needs.macos-installers.result == 'success'
+    name: Generate checksums for every release asset
     runs-on: ubuntu-latest
     permissions:
       contents: write
