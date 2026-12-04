@@ -50,3 +50,39 @@ func TestResolveManagedWorktreePathAllowsSafeNestedPath(t *testing.T) {
 		t.Fatalf("resolved path = %q, want %q", got, want)
 	}
 }
+
+func TestWorktreeRemoveRejectsLockedWorktree(t *testing.T) {
+	root := t.TempDir()
+	gitDir := filepath.Join(root, ".vstodo")
+	linkedPath := filepath.Join(root, "linked")
+	if err := os.MkdirAll(linkedPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(gitDir, "worktrees"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	adminPath := filepath.Join(gitDir, "worktrees", "worktrees-admin")
+	adminContents := "linked=0123456789abcdef0123456789abcdef01234567\n"
+	if err := os.WriteFile(adminPath, []byte(adminContents), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lockPath := filepath.Join(gitDir, "worktrees", "linked.locked")
+	if err := os.WriteFile(lockPath, []byte("locked\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	a := &app.App{Repo: &repo.Repository{Root: root, GitDir: gitDir}}
+	if err := worktreeRemove(a, []string{"linked"}); err == nil {
+		t.Fatal("worktreeRemove succeeded for a locked worktree")
+	}
+	got, err := os.ReadFile(adminPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != adminContents {
+		t.Fatalf("worktree admin changed after rejected removal: %q", got)
+	}
+	if _, err := os.Stat(linkedPath); err != nil {
+		t.Fatalf("locked worktree directory was changed: %v", err)
+	}
+}

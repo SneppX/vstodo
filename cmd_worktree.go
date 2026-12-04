@@ -35,6 +35,10 @@ func worktreeDir(a *app.App) string {
 	return filepath.Join(a.Repo.GitDir, "worktrees")
 }
 
+func worktreeLockFile(a *app.App, relPath string) string {
+	return filepath.Join(worktreeDir(a), filepath.FromSlash(relPath)+".locked")
+}
+
 func worktreeAdd(a *app.App, args []string) error {
 	if len(args) < 2 {
 		return fmt.Errorf("usage: vstodo worktree add <path> <commit-ish>")
@@ -180,6 +184,12 @@ func worktreeRemove(a *app.App, args []string) error {
 	if !found {
 		return fmt.Errorf("no such worktree: %s", relPath)
 	}
+	lockedFile := worktreeLockFile(a, relPath)
+	if _, err := os.Lstat(lockedFile); err == nil {
+		return fmt.Errorf("worktree %s is locked", relPath)
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("inspect worktree lock: %w", err)
+	}
 	var buf strings.Builder
 	for i, e := range kept {
 		if i > 0 {
@@ -218,8 +228,11 @@ func worktreeLockState(a *app.App, args []string, lock bool) error {
 	if _, err := resolveManagedWorktreePath(a, relPath); err != nil {
 		return fmt.Errorf("worktree lock: %w", err)
 	}
-	lockedFile := filepath.Join(a.Repo.GitDir, "worktrees", filepath.FromSlash(relPath)+".locked")
+	lockedFile := worktreeLockFile(a, relPath)
 	if lock {
+		if err := os.MkdirAll(filepath.Dir(lockedFile), 0o755); err != nil {
+			return err
+		}
 		if err := os.WriteFile(lockedFile, []byte("locked\n"), 0o644); err != nil {
 			return err
 		}
