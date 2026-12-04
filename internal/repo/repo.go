@@ -93,7 +93,7 @@ func Find(start string) (*Repository, error) {
 			return nil, inspectErr
 		}
 		if found {
-			return &Repository{Root: cur, GitDir: candidate}, nil
+			return resolveLinkedWorktree(cur, candidate)
 		}
 		parent := filepath.Dir(cur)
 		if parent == cur {
@@ -102,6 +102,52 @@ func Find(start string) (*Repository, error) {
 		cur = parent
 	}
 	return nil, fmt.Errorf("not a vstodo repository")
+}
+
+// resolveLinkedWorktree follows the gitdir pointer written in linked worktrees.
+// The pointer must reference an existing VSTodo metadata directory; malformed,
+// symlinked, or stale pointers are rejected rather than treated as repositories.
+func resolveLinkedWorktree(root, gitDir string) (*Repository, error) {
+	pointer := filepath.Join(gitDir, "gitdir")
+	info, err := os.Lstat(pointer)
+	if os.IsNotExist(err) {
+		return &Repository{Root: root, GitDir: gitDir}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("repo: inspect linked-worktree pointer: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("repo: linked-worktree pointer is not a regular file: %s", pointer)
+	}
+	data, err := os.ReadFile(pointer)
+	if err != nil {
+		return nil, fmt.Errorf("repo: read linked-worktree pointer: %w", err)
+	}
+	target := strings.TrimSpace(string(data))
+	if target == "" || !filepath.IsAbs(target) || filepath.Clean(target) != target {
+		return nil, fmt.Errorf("repo: linked-worktree pointer must contain a clean absolute path")
+	}
+	if filepath.Clean(target) == filepath.Clean(gitDir) {
+		return nil, fmt.Errorf("repo: linked-worktree pointer references itself")
+	}
+	targetInfo, err := os.Lstat(target)
+	if err != nil {
+		return nil, fmt.Errorf("repo: inspect linked-worktree metadata directory: %w", err)
+	}
+	if targetInfo.Mode()&os.ModeSymlink != 0 || !targetInfo.IsDir() {
+		return nil, fmt.Errorf("repo: linked-worktree target is not a real directory: %s", target)
+	}
+	headInfo, err := os.Lstat(filepath.Join(target, "HEAD"))
+	if err != nil || !headInfo.Mode().IsRegular() {
+		return nil, fmt.Errorf("repo: linked-worktree target has no regular HEAD file")
+	}
+	if _, found, err := ensureDirectoryPath(target, "objects", false); err != nil || !found {
+		if err != nil {
+			return nil, fmt.Errorf("repo: inspect linked-worktree objects directory: %w", err)
+		}
+		return nil, fmt.Errorf("repo: linked-worktree target has no objects directory")
+	}
+	return &Repository{Root: root, GitDir: target}, nil
 }
 
 // Init creates a new empty repository at root.
