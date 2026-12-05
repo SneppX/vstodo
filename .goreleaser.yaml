@@ -119,7 +119,7 @@ nfpms:
     homepage: https://github.com/SneppX/vstodo
     maintainer: SneppX
     description: An independent version control system with Git-compatible interoperability.
-    license: MIT
+    license: Apache-2.0
     formats:
       - deb
       - rpm

@@ -149,6 +149,15 @@ vstodo merge <branch>
 Merge the given branch into the current branch. Finds a merge base, applies
 combined changes, and creates a merge commit when both sides diverged.
 
+### merge-base
+
+```sh
+vstodo merge-base <commit> <commit>
+```
+
+Resolve both commit-ish arguments and print the best common ancestor object ID.
+The command does not modify refs, the index, or the working tree.
+
 ### tag
 
 ```

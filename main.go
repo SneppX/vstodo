@@ -148,6 +148,11 @@ func main() {
 			fmt.Fprintf(os.Stderr, "vstodo: %v\n", err)
 			os.Exit(1)
 		}
+	case "merge-base":
+		if err := cmdMergeBase(a, args); err != nil {
+			fmt.Fprintf(os.Stderr, "vstodo: %v\n", err)
+			os.Exit(1)
+		}
 	case "tag":
 		if err := cmdTag(a, args); err != nil {
 			fmt.Fprintf(os.Stderr, "vstodo: %v\n", err)
@@ -318,6 +323,7 @@ Advanced commands:
 Plumbing:
   hash-object   Compute the object ID for a file
   cat-file      Provide the content or type of repository objects
+  merge-base    Find the best common ancestor of two commits
 
 Run 'vstodo help <command>' for command-specific help.`)
 }
@@ -343,6 +349,7 @@ func printCommandHelp(args []string) {
 		"diff":        "Usage: vstodo diff [commit1 commit2]\nShow changes between the index, working tree, or commits.\n",
 		"show":        "Usage: vstodo show <object>\nShow a commit, tag, tree, or blob.\n",
 		"merge":       "Usage: vstodo merge <branch>\nMerge a branch into the current branch.\n",
+		"merge-base":  "Usage: vstodo merge-base <commit> <commit>\nFind and print the best common ancestor of two commits.\n",
 		"tag":         "Usage: vstodo tag [name] | vstodo tag -d <name>\nList, create, or delete tags.\n",
 		"reset":       "Usage: vstodo reset [--hard] <commit>\nMove the current branch or HEAD to a commit.\n",
 		"rm":          "Usage: vstodo rm <file> [file...]\nRemove files from the working tree and index.\n",
