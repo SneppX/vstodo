@@ -282,7 +282,8 @@ vstodo worktree remove <path>
 ```
 
 Manage multiple working trees attached to the same repository, each checked out
-at a different commit.
+at a different commit. The destination must not already exist; VSTodo refuses
+to populate an existing directory so it cannot overwrite unrelated user files.
 
 ### bundle
 

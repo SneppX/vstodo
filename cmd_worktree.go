@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"vstodo/internal/app"
@@ -248,7 +249,7 @@ func worktreeLockState(a *app.App, args []string, lock bool) error {
 // repository and rejects symlinked path components. This validation is shared
 // by add, remove, lock and unlock so metadata paths cannot escape the repo.
 func resolveManagedWorktreePath(a *app.App, relPath string) (string, error) {
-	if relPath == "" || filepath.IsAbs(relPath) || strings.ContainsRune(relPath, 0) {
+	if relPath == "" || filepath.IsAbs(relPath) || filepath.VolumeName(relPath) != "" || strings.ContainsAny(relPath, "\\\x00\r\n=:") {
 		return "", fmt.Errorf("invalid worktree path %q", relPath)
 	}
 	root, err := filepath.Abs(a.Repo.Root)

@@ -12,7 +12,7 @@ import (
 func TestResolveManagedWorktreePathRejectsTraversal(t *testing.T) {
 	root := t.TempDir()
 	a := &app.App{Repo: &repo.Repository{Root: root}}
-	for _, candidate := range []string{"..", "../outside", "nested/../../outside", "."} {
+	for _, candidate := range []string{"..", "../outside", "nested/../../outside", ".", "bad=name", "bad\\path", "bad\npath", "C:relative"} {
 		if _, err := resolveManagedWorktreePath(a, candidate); err == nil {
 			t.Errorf("accepted unsafe worktree path %q", candidate)
 		}
