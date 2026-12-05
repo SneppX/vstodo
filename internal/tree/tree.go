@@ -44,9 +44,12 @@ func validMode(mode string) bool {
 	}
 }
 
+// validName enforces portable tree components. Backslashes are rejected even
+// on Unix so a repository cannot become path-traversable when checked out or
+// used as a linked worktree on Windows.
 func validName(name string) bool {
 	return name != "" && name != "." && name != ".." &&
-		!strings.ContainsAny(name, "/\x00")
+		!strings.ContainsAny(name, "/\\x00")
 }
 
 // entrySortKey implements Git's base-name ordering. A directory is compared

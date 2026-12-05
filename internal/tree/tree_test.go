@@ -81,6 +81,7 @@ func TestParseRejectsMalformedTreeEntries(t *testing.T) {
 		{name: "missing mode", data: append([]byte(" file\x00"), make([]byte, sha1.Size)...)},
 		{name: "missing name", data: append([]byte("100644 \x00"), make([]byte, sha1.Size)...)},
 		{name: "path separator in name", data: append([]byte("100644 dir/file\x00"), make([]byte, sha1.Size)...)},
+		{name: "backslash path separator in name", data: append([]byte("100644 dir\\file\x00"), make([]byte, sha1.Size)...)},
 		{name: "dot name", data: append([]byte("100644 .\x00"), make([]byte, sha1.Size)...)},
 		{name: "invalid mode", data: append([]byte("999999 file\x00"), make([]byte, sha1.Size)...)},
 	}
