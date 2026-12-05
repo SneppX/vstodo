@@ -49,7 +49,7 @@ func validMode(mode string) bool {
 // used as a linked worktree on Windows.
 func validName(name string) bool {
 	return name != "" && name != "." && name != ".." &&
-		!strings.ContainsAny(name, "/\\x00")
+		!strings.ContainsAny(name, "/\\\x00")
 }
 
 // entrySortKey implements Git's base-name ordering. A directory is compared
