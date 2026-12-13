@@ -83,16 +83,6 @@ func main() {
 	}
 
 	switch cmd {
-	case "clone":
-		if err := cmdClone(args); err != nil {
-			fmt.Fprintf(os.Stderr, "vstodo: %v\n", err)
-			os.Exit(1)
-		}
-	case "init":
-		if err := cmdInit(args); err != nil {
-			fmt.Fprintf(os.Stderr, "vstodo: %v\n", err)
-			os.Exit(1)
-		}
 	case "add":
 		if err := cmdAdd(a, args); err != nil {
 			fmt.Fprintf(os.Stderr, "vstodo: %v\n", err)
