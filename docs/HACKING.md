@@ -4,7 +4,7 @@ This document explains how to build, test, extend, and contribute to VSTodo.
 
 ## Prerequisites
 
-- The Go toolchain version declared in `go.mod` (currently Go 1.26.11).
+- The Go toolchain version declared in `go.mod` (currently Go 1.26.12).
 - Node.js 24 or later for the static website tests.
 - A C compiler is not required: the files under `c/` are incomplete migration experiments and are not part of the supported build.
 
