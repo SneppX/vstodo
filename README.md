@@ -1,3 +1,8 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/SneppX/Brandings/main/assets/logos/vstodo/raster/vstodo-horizontal-black-transparent.png#gh-light-mode-only" alt="VSTodo logo" width="260">
+  <img src="https://raw.githubusercontent.com/SneppX/Brandings/main/assets/logos/vstodo/raster/vstodo-horizontal-white-transparent.png#gh-dark-mode-only" alt="VSTodo logo" width="260">
+</p>
+
 # VSTodo
 
 **An independent version control system, built from the ground up in Go.**
